@@ -3,8 +3,6 @@ package tui
 import (
 	"context"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -194,15 +192,6 @@ func (m Model) SelectedPath() string {
 // Init starts the initial worktree load and periodic refresh timer.
 func (m Model) Init() tea.Cmd {
 	var cmds []tea.Cmd
-	ti := textinput.New()
-	ti.Prompt = "/ "
-	ti.Placeholder = "filter by branch, path, or commit"
-	ti.CharLimit = 256
-	if m.noColor {
-		ti.SetStyles(plainTextInputStyles())
-	}
-	m.filterInput = ti
-
 	if m.source != nil {
 		cmds = append(cmds, loadWorktreesCmd(m.refreshCtx, m.source, m.refreshGen))
 	}
@@ -350,14 +339,6 @@ func (m Model) updateListKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "k", "up":
 		m.moveCursor(-1)
-		return m, nil
-	case "home":
-		m.cursor = 0
-		m.clampCursor()
-		return m, nil
-	case "end":
-		m.cursor = len(m.filteredRows()) - 1
-		m.clampCursor()
 		return m, nil
 	case "enter":
 		row, ok := m.selectedRow()
@@ -622,7 +603,7 @@ func (m *Model) clearNotice() {
 
 func (m Model) hasRowPath(path string) bool {
 	for _, r := range m.rows {
-		if samePath(r.status.Path, path) {
+		if core.SamePath(r.status.Path, path) {
 			return true
 		}
 	}
@@ -631,7 +612,7 @@ func (m Model) hasRowPath(path string) bool {
 
 func (m Model) hasFilteredRowPath(path string) bool {
 	for _, r := range m.filteredRows() {
-		if samePath(r.status.Path, path) {
+		if core.SamePath(r.status.Path, path) {
 			return true
 		}
 	}
@@ -642,7 +623,7 @@ func (m *Model) restoreSelection(path string) {
 	rows := m.filteredRows()
 	if path != "" {
 		for i, r := range rows {
-			if samePath(r.status.Path, path) {
+			if core.SamePath(r.status.Path, path) {
 				m.cursor = i
 				m.clampCursor()
 				return
@@ -650,17 +631,6 @@ func (m *Model) restoreSelection(path string) {
 		}
 	}
 	m.clampCursor()
-}
-
-func samePath(a, b string) bool {
-	ca, cb := filepath.Clean(a), filepath.Clean(b)
-	if ca == cb {
-		return true
-	}
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(ca, cb)
-	}
-	return false
 }
 
 func mergeWorktrees(prev []worktreeRow, wts []core.Worktree) []worktreeRow {

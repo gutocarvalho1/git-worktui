@@ -247,8 +247,15 @@ func TestModel_NavigationAndGoTo(t *testing.T) {
 		t.Errorf("expected cursor clamped on fix/bug, got:\n%s", m.View().Content)
 	}
 
-	// Move back up to second item and press enter -> go to.
+	// Move back up to second item; Home/End are not bound and must not move selection.
 	m, _ = updateModel(t, m, keyCode(tea.KeyUp))
+	m, _ = updateModel(t, m, keyCode(tea.KeyHome))
+	m, _ = updateModel(t, m, keyCode(tea.KeyEnd))
+	if !strings.Contains(m.View().Content, "> feat/auth") {
+		t.Errorf("expected Home/End to be no-ops keeping cursor on feat/auth, got:\n%s", m.View().Content)
+	}
+
+	// Press enter -> go to.
 	m, cmd := updateModel(t, m, keyCode(tea.KeyEnter))
 	if !isQuitCmd(cmd) {
 		t.Fatal("expected enter to return tea.Quit")
@@ -819,16 +826,19 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 		}
 	})
 
-	t.Run("medium terminal drops commit subject first while keeping path and status markers", func(t *testing.T) {
+	t.Run("medium terminal drops commit subject first while keeping commit age, path, and status markers", func(t *testing.T) {
 		mMed, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 68, Height: 20})
 		out := mMed.View().Content
 		assertLinesFitWidth(t, out, 68)
-		if strings.Contains(out, "LAST COMMIT") || strings.Contains(out, "Implement OAuth") {
-			t.Errorf("medium view should drop commit subject first:\n%s", out)
+		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "Initial commit"} {
+			if strings.Contains(out, drop) {
+				t.Errorf("medium view should drop commit subject %q first:\n%s", drop, out)
+			}
 		}
 		for _, want := range []string{
-			"BRANCH", "PATH", "STATUS", "UPSTREAM", "FLAGS",
+			"BRANCH", "PATH", "STATUS", "UPSTREAM", "FLAGS", "AGE",
 			"feat/auth", "feat-auth", "+2 ~1 ?3", "↑1 ↓2", "locked", "stale", "main",
+			"2h ago", "3d ago",
 		} {
 			if !strings.Contains(out, want) {
 				t.Errorf("medium view missing %q:\n%s", want, out)
@@ -836,13 +846,33 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 		}
 	})
 
-	t.Run("narrow terminal drops path next while preserving branch and all status markers", func(t *testing.T) {
-		mNarrow, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 46, Height: 20})
+	t.Run("narrow terminal drops path next while preserving commit age, branch, and status markers", func(t *testing.T) {
+		mNarrow, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 52, Height: 20})
 		out := mNarrow.View().Content
-		assertLinesFitWidth(t, out, 46)
-		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "PATH", "/repos/project"} {
+		assertLinesFitWidth(t, out, 52)
+		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "PATH", "/repos/project", "feat-auth"} {
 			if strings.Contains(out, drop) {
 				t.Errorf("narrow view should drop %q:\n%s", drop, out)
+			}
+		}
+		for _, keep := range []string{
+			"BRANCH", "STATUS", "UPSTREAM", "FLAGS", "AGE",
+			"main", "feat/auth", "feat/stale", "+2 ~1 ?3", "↑1 ↓2", "locked", "stale",
+			"2h ago", "3d ago",
+		} {
+			if !strings.Contains(out, keep) {
+				t.Errorf("narrow view must preserve %q:\n%s", keep, out)
+			}
+		}
+	})
+
+	t.Run("compact terminal drops commit age next while preserving branch and all status markers", func(t *testing.T) {
+		mCompact, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 44, Height: 20})
+		out := mCompact.View().Content
+		assertLinesFitWidth(t, out, 44)
+		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "PATH", "/repos/project", "AGE", "2h ago", "3d ago"} {
+			if strings.Contains(out, drop) {
+				t.Errorf("compact view should drop %q:\n%s", drop, out)
 			}
 		}
 		for _, keep := range []string{
@@ -850,7 +880,7 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 			"main", "feat/auth", "feat/stale", "+2 ~1 ?3", "↑1 ↓2", "locked", "stale",
 		} {
 			if !strings.Contains(out, keep) {
-				t.Errorf("narrow view must preserve %q:\n%s", keep, out)
+				t.Errorf("compact view must preserve %q:\n%s", keep, out)
 			}
 		}
 	})

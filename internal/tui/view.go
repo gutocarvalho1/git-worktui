@@ -53,40 +53,56 @@ func newTheme(noColor bool) theme {
 }
 
 type rowCells struct {
-	row      worktreeRow
-	branch   string
-	path     string
-	status   string
-	upstream string
-	flags    string
-	commit   string
+	row       worktreeRow
+	branch    string
+	path      string
+	status    string
+	upstream  string
+	flags     string
+	commitAge string
+	commit    string
 }
 
 type tableLayout struct {
-	gap        int
-	showPath   bool
-	showCommit bool
-	showFlags  bool
-	branchW    int
-	pathW      int
-	statusW    int
-	upstreamW  int
-	flagsW     int
-	commitW    int
+	gap               int
+	showPath          bool
+	showCommitAge     bool
+	showCommitSubject bool
+	showFlags         bool
+	branchW           int
+	pathW             int
+	statusW           int
+	upstreamW         int
+	flagsW            int
+	commitW           int
 }
 
 // View renders the TUI declaratively on the alternate screen.
 func (m Model) View() tea.View {
 	var content string
+	th := newTheme(m.noColor)
+	width := m.effectiveWidth()
 	switch m.mode {
 	case modeHelp:
 		content = m.renderHelp()
 	case modeNew:
-		content = m.renderNewDialog()
+		if m.newDlg != nil {
+			content = m.newDlg.view(width, m.height, th)
+		} else {
+			content = m.renderList()
+		}
 	case modeRemove:
-		content = m.renderRemoveDialog()
+		if m.removeDlg != nil {
+			content = m.removeDlg.view(width, th)
+		} else {
+			content = m.renderList()
+		}
 	case modePrune:
-		content = m.renderPruneDialog()
+		if m.pruneDlg != nil {
+			content = m.pruneDlg.view(width, th)
+		} else {
+			content = m.renderList()
+		}
 	default:
 		content = m.renderList()
 	}
@@ -154,13 +170,14 @@ func (m Model) renderList() string {
 		cells := make([]rowCells, len(rows))
 		for i, r := range rows {
 			cells[i] = rowCells{
-				row:      r,
-				branch:   sanitizeCell(formatBranch(r.status.Worktree)),
-				path:     sanitizeCell(r.status.Path),
-				status:   sanitizeCell(formatDirtyStatus(r)),
-				upstream: sanitizeCell(formatUpstream(r)),
-				flags:    sanitizeCell(formatFlags(r.status.Worktree)),
-				commit:   sanitizeCell(formatLastCommit(r, now)),
+				row:       r,
+				branch:    sanitizeCell(formatBranch(r.status.Worktree)),
+				path:      sanitizeCell(r.status.Path),
+				status:    sanitizeCell(formatDirtyStatus(r)),
+				upstream:  sanitizeCell(formatUpstream(r)),
+				flags:     sanitizeCell(formatFlags(r.status.Worktree)),
+				commitAge: sanitizeCell(formatCommitAge(r, now)),
+				commit:    sanitizeCell(formatLastCommit(r, now)),
 			}
 		}
 
@@ -247,12 +264,34 @@ func (m Model) renderHelp() string {
 	return strings.Join(rawLines, "\n")
 }
 
+func (r worktreeRow) hasCriticalStatus() bool {
+	ws := r.status
+	if ws.Stale || ws.Bare || !r.statusLoaded {
+		return false
+	}
+	return ws.Err != nil || ws.Staged > 0 || ws.Unstaged > 0 || ws.Untracked > 0
+}
+
+func (r worktreeRow) hasUpstreamDivergence() bool {
+	ws := r.status
+	if ws.Stale || ws.Bare || !r.statusLoaded || ws.Err != nil || !ws.HasUpstream {
+		return false
+	}
+	return ws.Ahead > 0 || ws.Behind > 0
+}
+
+func (r worktreeRow) hasFlags() bool {
+	wt := r.status.Worktree
+	return wt.Main || wt.Locked || wt.Stale
+}
+
 func computeTableLayout(cells []rowCells, width int) tableLayout {
 	natBranch := lipgloss.Width("BRANCH")
 	natPath := lipgloss.Width("PATH")
 	natStatus := lipgloss.Width("STATUS")
 	natUpstream := lipgloss.Width("UPSTREAM")
 	natFlags := 0
+	natCommitAge := lipgloss.Width("AGE")
 	natCommit := lipgloss.Width("LAST COMMIT")
 
 	minStatus := 4
@@ -264,16 +303,17 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		natPath = max(natPath, lipgloss.Width(c.path))
 		natStatus = max(natStatus, lipgloss.Width(c.status))
 		natUpstream = max(natUpstream, lipgloss.Width(c.upstream))
+		natCommitAge = max(natCommitAge, lipgloss.Width(c.commitAge))
 		natCommit = max(natCommit, lipgloss.Width(c.commit))
 
-		if c.flags != "" {
+		if c.row.hasFlags() {
 			hasFlags = true
 			natFlags = max(natFlags, max(lipgloss.Width("FLAGS"), lipgloss.Width(c.flags)))
 		}
-		if c.status != "clean" && c.status != "-" && c.status != "…" {
+		if c.row.hasCriticalStatus() {
 			minStatus = max(minStatus, lipgloss.Width(c.status))
 		}
-		if strings.ContainsAny(c.upstream, "↑↓") {
+		if c.row.hasUpstreamDivergence() {
 			minUpstream = max(minUpstream, lipgloss.Width(c.upstream))
 		}
 	}
@@ -288,21 +328,23 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 	}
 
 	branchCap := min(natBranch, max(16, width/4))
+	minCommitWithSubject := min(natCommit, max(minCommitWidth, natCommitAge+1+8))
 
-	// Tier 1: All columns including LAST COMMIT and PATH.
-	neededAll := prefixWidth + branchCap + gap + minPathWidth + gap + fixedMarkersW + gap + minCommitWidth
+	// Tier 1: All columns including LAST COMMIT (age + subject) and PATH.
+	neededAll := prefixWidth + branchCap + gap + minPathWidth + gap + fixedMarkersW + gap + minCommitWithSubject
 	if width >= neededAll {
 		l := tableLayout{
-			gap:        gap,
-			showPath:   true,
-			showCommit: true,
-			showFlags:  hasFlags,
-			branchW:    branchCap,
-			pathW:      minPathWidth,
-			statusW:    natStatus,
-			upstreamW:  natUpstream,
-			flagsW:     natFlags,
-			commitW:    minCommitWidth,
+			gap:               gap,
+			showPath:          true,
+			showCommitAge:     true,
+			showCommitSubject: true,
+			showFlags:         hasFlags,
+			branchW:           branchCap,
+			pathW:             minPathWidth,
+			statusW:           natStatus,
+			upstreamW:         natUpstream,
+			flagsW:            natFlags,
+			commitW:           minCommitWithSubject,
 		}
 		extra := width - neededAll
 		add := min(extra, natBranch-l.branchW)
@@ -318,21 +360,22 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		return l
 	}
 
-	// Tier 2: Drop LAST COMMIT first, keep PATH and status markers.
-	neededWithPath := prefixWidth + branchCap + gap + minPathWidth + gap + fixedMarkersW
-	if width >= neededWithPath {
+	// Tier 2: Drop commit subject first; keep commit age, PATH, and status markers.
+	neededWithPathAndAge := prefixWidth + branchCap + gap + minPathWidth + gap + fixedMarkersW + gap + natCommitAge
+	if width >= neededWithPathAndAge {
 		l := tableLayout{
-			gap:        gap,
-			showPath:   true,
-			showCommit: false,
-			showFlags:  hasFlags,
-			branchW:    branchCap,
-			pathW:      minPathWidth,
-			statusW:    natStatus,
-			upstreamW:  natUpstream,
-			flagsW:     natFlags,
+			gap:           gap,
+			showPath:      true,
+			showCommitAge: true,
+			showFlags:     hasFlags,
+			branchW:       branchCap,
+			pathW:         minPathWidth,
+			statusW:       natStatus,
+			upstreamW:     natUpstream,
+			flagsW:        natFlags,
+			commitW:       natCommitAge,
 		}
-		extra := width - neededWithPath
+		extra := width - neededWithPathAndAge
 		add := min(extra, natBranch-l.branchW)
 		l.branchW += add
 		extra -= add
@@ -342,7 +385,26 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		return l
 	}
 
-	// Tier 3: Drop PATH as well; keep BRANCH + STATUS + UPSTREAM (+ FLAGS).
+	// Tier 3: Drop PATH next; keep commit age, BRANCH, and status markers when age fits.
+	neededWithAge := prefixWidth + branchCap + gap + fixedMarkersW + gap + natCommitAge
+	if width >= neededWithAge {
+		l := tableLayout{
+			gap:           gap,
+			showCommitAge: true,
+			showFlags:     hasFlags,
+			branchW:       branchCap,
+			statusW:       natStatus,
+			upstreamW:     natUpstream,
+			flagsW:        natFlags,
+			commitW:       natCommitAge,
+		}
+		extra := width - neededWithAge
+		add := min(extra, natBranch-l.branchW)
+		l.branchW += add
+		return l
+	}
+
+	// Tier 4: Drop commit age as well; keep BRANCH + STATUS + UPSTREAM (+ FLAGS).
 	l := tableLayout{
 		gap:       gap,
 		showFlags: hasFlags,
@@ -435,8 +497,10 @@ func renderHeaderRow(l tableLayout, th theme) string {
 	if l.showFlags {
 		cols = append(cols, padRight(truncateRight("FLAGS", l.flagsW), l.flagsW))
 	}
-	if l.showCommit {
+	if l.showCommitSubject {
 		cols = append(cols, padRight(truncateRight("LAST COMMIT", l.commitW), l.commitW))
+	} else if l.showCommitAge {
+		cols = append(cols, padRight(truncateRight("AGE", l.commitW), l.commitW))
 	}
 	line := "  " + strings.TrimRight(strings.Join(cols, sep), " ")
 	return th.header.Render(line)
@@ -462,49 +526,50 @@ func renderDataRow(c rowCells, selected bool, l tableLayout, th theme) string {
 	}
 
 	statusRaw := padRight(truncateRight(c.status, l.statusW), l.statusW)
-	cols = append(cols, styleDirtyStatus(c.row, c.status, statusRaw, th))
+	cols = append(cols, styleDirtyStatus(c.row, statusRaw, th))
 
 	upstreamRaw := padRight(truncateRight(c.upstream, l.upstreamW), l.upstreamW)
-	cols = append(cols, styleUpstream(c.row, c.upstream, upstreamRaw, th))
+	cols = append(cols, styleUpstream(c.row, upstreamRaw, th))
 
 	if l.showFlags {
 		flagsRaw := padRight(truncateRight(c.flags, l.flagsW), l.flagsW)
 		cols = append(cols, styleFlags(c.row.status.Worktree, flagsRaw, th))
 	}
 
-	if l.showCommit {
+	if l.showCommitSubject {
 		commitRaw := truncateRight(c.commit, l.commitW)
 		cols = append(cols, th.muted.Render(commitRaw))
+	} else if l.showCommitAge {
+		ageRaw := truncateRight(c.commitAge, l.commitW)
+		cols = append(cols, th.muted.Render(ageRaw))
 	}
 
 	return strings.TrimRight(prefix+strings.Join(cols, sep), " ")
 }
 
-func styleDirtyStatus(r worktreeRow, raw, padded string, th theme) string {
+func styleDirtyStatus(r worktreeRow, padded string, th theme) string {
+	ws := r.status
 	switch {
-	case raw == "error":
-		return th.err.Render(padded)
-	case raw == "clean":
-		return th.clean.Render(padded)
-	case raw == "-" || raw == "…":
+	case ws.Stale || ws.Bare || !r.statusLoaded:
 		return th.muted.Render(padded)
-	case r.status.Staged > 0 || r.status.Unstaged > 0 || r.status.Untracked > 0:
+	case ws.Err != nil:
+		return th.err.Render(padded)
+	case ws.Staged > 0 || ws.Unstaged > 0 || ws.Untracked > 0:
 		return th.dirty.Render(padded)
 	default:
-		return padded
+		return th.clean.Render(padded)
 	}
 }
 
-func styleUpstream(r worktreeRow, raw, padded string, th theme) string {
+func styleUpstream(r worktreeRow, padded string, th theme) string {
+	ws := r.status
 	switch {
-	case raw == "up to date":
-		return th.clean.Render(padded)
-	case raw == "no upstream" || raw == "-" || raw == "…":
+	case ws.Stale || ws.Bare || !r.statusLoaded || ws.Err != nil || !ws.HasUpstream:
 		return th.muted.Render(padded)
-	case r.status.Ahead > 0 || r.status.Behind > 0:
+	case ws.Ahead > 0 || ws.Behind > 0:
 		return th.ahead.Render(padded)
 	default:
-		return padded
+		return th.clean.Render(padded)
 	}
 }
 
@@ -657,7 +722,7 @@ func formatUpstream(r worktreeRow) string {
 	return strings.Join(parts, " ")
 }
 
-func formatLastCommit(r worktreeRow, now time.Time) string {
+func formatCommitAge(r worktreeRow, now time.Time) string {
 	ws := r.status
 	if ws.Stale || ws.Bare {
 		return "-"
@@ -668,8 +733,13 @@ func formatLastCommit(r worktreeRow, now time.Time) string {
 	if ws.LastCommit == nil {
 		return "-"
 	}
-	age := formatRelativeAge(now, ws.LastCommit.Time)
-	if ws.LastCommit.Subject == "" {
+	return formatRelativeAge(now, ws.LastCommit.Time)
+}
+
+func formatLastCommit(r worktreeRow, now time.Time) string {
+	age := formatCommitAge(r, now)
+	ws := r.status
+	if ws.Stale || ws.Bare || !r.statusLoaded || ws.LastCommit == nil || ws.LastCommit.Subject == "" {
 		return age
 	}
 	return age + " " + ws.LastCommit.Subject

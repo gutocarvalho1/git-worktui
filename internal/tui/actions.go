@@ -392,7 +392,6 @@ func createWorktreeCmd(ctx context.Context, source DataSource, gen uint64, opts 
 
 type removeDialog struct {
 	gen          uint64
-	worktree     core.Worktree
 	force        bool
 	loading      bool
 	info         core.RemoveInfo
@@ -401,16 +400,28 @@ type removeDialog struct {
 }
 
 type removeInspectedMsg struct {
-	gen   uint64
-	force bool
-	info  core.RemoveInfo
-	err   error
+	gen  uint64
+	info core.RemoveInfo
+	err  error
 }
 
 type worktreeRemovedMsg struct {
 	gen    uint64
 	result core.RemoveResult
 	err    error
+}
+
+func removeRefusalReason(wt core.Worktree) string {
+	switch {
+	case wt.Main:
+		return "cannot remove the main worktree"
+	case wt.Locked:
+		return formatLockedRefusal(wt.LockedReason)
+	case wt.Stale:
+		return "worktree is stale — press p to prune"
+	default:
+		return ""
+	}
 }
 
 func (m Model) openRemoveDialog(force bool) (tea.Model, tea.Cmd) {
@@ -421,29 +432,20 @@ func (m Model) openRemoveDialog(force bool) (tea.Model, tea.Cmd) {
 	m.clearNotice()
 
 	wt := row.status.Worktree
-	if wt.Main {
-		m.setNotice("cannot remove the main worktree", true)
-		return m, nil
-	}
-	if wt.Locked {
-		m.setNotice(formatLockedRefusal(wt.LockedReason), true)
-		return m, nil
-	}
-	if wt.Stale {
-		m.setNotice("worktree is stale — press p to prune", true)
+	if reason := removeRefusalReason(wt); reason != "" {
+		m.setNotice(reason, true)
 		return m, nil
 	}
 
 	m.actionGen++
 	gen := m.actionGen
 	m.removeDlg = &removeDialog{
-		gen:      gen,
-		worktree: wt,
-		force:    force,
-		loading:  true,
+		gen:     gen,
+		force:   force,
+		loading: true,
 	}
 	m.mode = modeRemove
-	return m, inspectRemoveCmd(m.ctx, m.source, wt, force, gen)
+	return m, inspectRemoveCmd(m.ctx, m.source, wt, gen)
 }
 
 func (m Model) handleRemoveInspected(msg removeInspectedMsg) (tea.Model, tea.Cmd) {
@@ -457,23 +459,10 @@ func (m Model) handleRemoveInspected(msg removeInspectedMsg) (tea.Model, tea.Cmd
 		return m, nil
 	}
 
-	wt := msg.info.Worktree
-	if wt.Main {
+	if reason := removeRefusalReason(msg.info.Worktree); reason != "" {
 		m.mode = modeList
 		m.removeDlg = nil
-		m.setNotice("cannot remove the main worktree", true)
-		return m, nil
-	}
-	if wt.Locked {
-		m.mode = modeList
-		m.removeDlg = nil
-		m.setNotice(formatLockedRefusal(wt.LockedReason), true)
-		return m, nil
-	}
-	if wt.Stale {
-		m.mode = modeList
-		m.removeDlg = nil
-		m.setNotice("worktree is stale — press p to prune", true)
+		m.setNotice(reason, true)
 		return m, nil
 	}
 
@@ -589,14 +578,13 @@ func formatDirtySummary(staged, unstaged, untracked int) string {
 	return strings.Join(parts, " ")
 }
 
-func inspectRemoveCmd(ctx context.Context, source DataSource, wt core.Worktree, force bool, gen uint64) tea.Cmd {
+func inspectRemoveCmd(ctx context.Context, source DataSource, wt core.Worktree, gen uint64) tea.Cmd {
 	return func() tea.Msg {
 		info, err := source.InspectRemove(ctx, wt)
 		return removeInspectedMsg{
-			gen:   gen,
-			force: force,
-			info:  info,
-			err:   err,
+			gen:  gen,
+			info: info,
+			err:  err,
 		}
 	}
 }

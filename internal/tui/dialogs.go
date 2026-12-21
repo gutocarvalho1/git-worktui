@@ -7,14 +7,7 @@ import (
 
 const maxVisibleSuggestions = 8
 
-func (m Model) renderNewDialog() string {
-	th := newTheme(m.noColor)
-	width := m.effectiveWidth()
-	d := m.newDlg
-	if d == nil {
-		return m.renderList()
-	}
-
+func (d *newDialog) view(width, height int, th theme) string {
 	var lines []string
 	lines = append(lines, capLineWidth(th.title.Render("New worktree"), width), "")
 
@@ -76,8 +69,8 @@ func (m Model) renderNewDialog() string {
 		lines = append(lines, capLineWidth(th.header.Render(heading), width))
 
 		limit := maxVisibleSuggestions
-		if m.height > 0 {
-			avail := m.height - len(lines) - 3
+		if height > 0 {
+			avail := height - len(lines) - 3
 			if avail < 1 {
 				avail = 1
 			}
@@ -133,14 +126,7 @@ func (m Model) renderNewDialog() string {
 	return strings.Join(lines, "\n")
 }
 
-func (m Model) renderRemoveDialog() string {
-	th := newTheme(m.noColor)
-	width := m.effectiveWidth()
-	d := m.removeDlg
-	if d == nil {
-		return m.renderList()
-	}
-
+func (d *removeDialog) view(width int, th theme) string {
 	title := "Remove worktree"
 	if d.force {
 		title = "Force remove worktree"
@@ -259,14 +245,7 @@ func (m Model) renderRemoveDialog() string {
 	return strings.Join(lines, "\n")
 }
 
-func (m Model) renderPruneDialog() string {
-	th := newTheme(m.noColor)
-	width := m.effectiveWidth()
-	d := m.pruneDlg
-	if d == nil {
-		return m.renderList()
-	}
-
+func (d *pruneDialog) view(width int, th theme) string {
 	var lines []string
 	lines = append(lines, capLineWidth(th.title.Render("Prune stale worktrees"), width), "")
 
