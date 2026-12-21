@@ -376,6 +376,49 @@ func TestRunList_OutsideRepo(t *testing.T) {
 	}
 }
 
+func TestRun_BareCommand(t *testing.T) {
+	t.Run("outside a repo exits 1 without touching stdout", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := cli.Run(context.Background(), nil, t.TempDir(), &stdout, &stderr)
+		if code != cli.ExitError {
+			t.Fatalf("Run(nil) outside repo = %d, want %d (stderr=%q)", code, cli.ExitError, stderr.String())
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("expected empty stdout, got %q", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "not a git repository") {
+			t.Errorf("stderr = %q, want message mentioning not a git repository", stderr.String())
+		}
+	})
+
+	t.Run("inside main and linked worktrees with no terminal exits 1 pointing to git wt list", func(t *testing.T) {
+		tr := testrepo.New(t)
+		linked := tr.AddWorktree("wt-feat", "feat/ui")
+
+		for _, tc := range []struct {
+			name string
+			wd   string
+		}{
+			{name: "main worktree", wd: tr.Root},
+			{name: "linked worktree", wd: linked},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				var stdout, stderr bytes.Buffer
+				code := cli.Run(context.Background(), nil, tc.wd, &stdout, &stderr)
+				if code != cli.ExitError {
+					t.Fatalf("Run(nil) with no terminal = %d, want %d (stderr=%q)", code, cli.ExitError, stderr.String())
+				}
+				if stdout.Len() != 0 {
+					t.Errorf("expected empty stdout, got %q", stdout.String())
+				}
+				if !strings.Contains(stderr.String(), "git wt list") {
+					t.Errorf("stderr = %q, want message pointing to 'git wt list'", stderr.String())
+				}
+			})
+		}
+	})
+}
+
 func TestRun_UsageAndHelpExitCodes(t *testing.T) {
 	wd := t.TempDir()
 
@@ -384,7 +427,6 @@ func TestRun_UsageAndHelpExitCodes(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{name: "no args", args: nil, wantCode: cli.ExitUsage},
 		{name: "unknown command", args: []string{"bogus"}, wantCode: cli.ExitUsage},
 		{name: "unknown root flag", args: []string{"--nope"}, wantCode: cli.ExitUsage},
 		{name: "unknown list flag", args: []string{"list", "--nope"}, wantCode: cli.ExitUsage},
@@ -406,4 +448,15 @@ func TestRun_UsageAndHelpExitCodes(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("help mentions interactive TUI for bare git wt", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := cli.Run(context.Background(), []string{"help"}, wd, &stdout, &stderr)
+		if code != cli.ExitOK {
+			t.Fatalf("Run(help) = %d, want %d", code, cli.ExitOK)
+		}
+		if !strings.Contains(strings.ToLower(stdout.String()), "tui") {
+			t.Errorf("help output should mention interactive TUI:\n%s", stdout.String())
+		}
+	})
 }
