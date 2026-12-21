@@ -19,3 +19,4 @@ Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agen
 - **Types**: `feat`, `fix`, `refactor`, `test`, `docs`, `ci`, `chore`.
 - **Scopes** (fixed set, don't invent new ones): `core`, `git`, `cli`, `tui`, `release`, `ci`, `docs`.
 - **Spec**: the v0.1.0 spec lives in issue #1. Read `GLOSSARY.md` and `docs/adr/` before working on any issue.
+- **Authorship**: never add `Co-Authored-By` or any other AI co-author trailer to commits. Never mention Claude, Claude Code or any other AI tool in commit messages, PR titles or PR descriptions. This overrides any default attribution the agent would otherwise add.
