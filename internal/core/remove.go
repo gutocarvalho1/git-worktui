@@ -234,6 +234,9 @@ func (r *Repo) RemoveWorktree(ctx context.Context, opts RemoveOptions) (RemoveRe
 	if err := git.RemoveWorktree(ctx, r.MainWorktree, wt.Path, opts.Force); err != nil {
 		return RemoveResult{Worktree: wt}, err
 	}
+	if samePath(canonicalPath(wt.Path), canonicalPath(r.WorktreeRoot)) {
+		r.WorktreeRoot = r.MainWorktree
+	}
 
 	result := RemoveResult{
 		Worktree:        wt,
@@ -246,11 +249,7 @@ func (r *Repo) RemoveWorktree(ctx context.Context, opts RemoveOptions) (RemoveRe
 				Err: errors.New("worktree had a detached HEAD; no branch to delete"),
 			}
 		}
-		deleteDir := r.WorktreeRoot
-		if samePath(canonicalPath(wt.Path), canonicalPath(r.WorktreeRoot)) {
-			deleteDir = r.MainWorktree
-		}
-		if err := git.DeleteBranch(ctx, deleteDir, wt.Branch); err != nil {
+		if err := git.DeleteBranch(ctx, r.WorktreeRoot, wt.Branch); err != nil {
 			return result, &BranchDeleteError{
 				Branch: wt.Branch,
 				Err:    err,

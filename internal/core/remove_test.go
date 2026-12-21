@@ -656,3 +656,34 @@ func TestStaleAndPruneWorktrees(t *testing.T) {
 		t.Errorf("active worktree %q touched by prune: %v", activePath, err)
 	}
 }
+
+func TestRemoveWorktree_RemovingCurrentWorktreeStillAllowsListRefresh(t *testing.T) {
+	ctx := context.Background()
+	tr := testrepo.New(t)
+	linked := tr.AddWorktree("wt-current", "feat/current")
+
+	repo, err := core.DiscoverRepo(ctx, linked)
+	if err != nil {
+		t.Fatalf("DiscoverRepo(linked): %v", err)
+	}
+
+	res, err := repo.RemoveWorktree(ctx, core.RemoveOptions{
+		Target:       linked,
+		DeleteBranch: true,
+	})
+	if err != nil {
+		t.Fatalf("RemoveWorktree(current): %v", err)
+	}
+	if !res.WorktreeRemoved || !res.BranchDeleted {
+		t.Fatalf("result = %+v, want WorktreeRemoved=true BranchDeleted=true", res)
+	}
+
+	// Post-remove TUI refresh calls ListWorktrees on the same Repo instance.
+	remaining, err := repo.ListWorktrees(ctx)
+	if err != nil {
+		t.Fatalf("ListWorktrees after removing current worktree: %v", err)
+	}
+	if len(remaining) != 1 || !remaining[0].Main {
+		t.Errorf("remaining worktrees = %+v, want only main", remaining)
+	}
+}
