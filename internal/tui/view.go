@@ -78,9 +78,16 @@ type tableLayout struct {
 // View renders the TUI declaratively on the alternate screen.
 func (m Model) View() tea.View {
 	var content string
-	if m.mode == modeHelp {
+	switch m.mode {
+	case modeHelp:
 		content = m.renderHelp()
-	} else {
+	case modeNew:
+		content = m.renderNewDialog()
+	case modeRemove:
+		content = m.renderRemoveDialog()
+	case modePrune:
+		content = m.renderPruneDialog()
+	default:
 		content = m.renderList()
 	}
 
@@ -122,6 +129,14 @@ func (m Model) renderList() string {
 	if m.err != nil {
 		errLine := fmt.Sprintf("Error: %v", m.err)
 		lines = append(lines, capLineWidth(th.err.Render(errLine), width), "")
+	}
+
+	if m.notice != "" {
+		noticeStyle := th.clean
+		if m.noticeIsErr {
+			noticeStyle = th.err
+		}
+		lines = append(lines, capLineWidth(noticeStyle.Render(m.notice), width), "")
 	}
 
 	rows := m.filteredRows()
@@ -196,9 +211,9 @@ func (m Model) renderFooter() string {
 	case m.mode == modeFilter:
 		return "enter: apply filter  esc: cancel  ↑/↓: move  ctrl+c: quit"
 	case m.filterQuery() != "":
-		return "j/k: move  enter: go to  /: filter  esc: clear filter  r: refresh  ?: help  q: quit"
+		return "j/k: move  enter: go to  n: new  d/D: remove  p: prune  e: editor  s: shell  esc: clear filter  ?: help  q: quit"
 	default:
-		return "j/k: move  enter: go to  /: filter  r: refresh  ?: help  q/esc: quit"
+		return "j/k: move  enter: go to  n: new  d/D: remove  p: prune  e: editor  s: shell  /: filter  r: refresh  ?: help  q/esc: quit"
 	}
 }
 
@@ -212,10 +227,16 @@ func (m Model) renderHelp() string {
 		"Key bindings:",
 		"  j/k, ↑/↓   Move selection",
 		"  enter      Go to selected worktree (prints path on stdout)",
-		"  /          Filter worktrees by branch, path, or commit subject",
+		"  n          New worktree (ctrl+b picks a different base branch)",
+		"  d          Remove selected linked worktree",
+		"  D          Force remove selected linked worktree (discards changes)",
+		"  p          Prune stale worktrees",
+		"  e          Open editor in selected worktree (wt.editor / $VISUAL / $EDITOR)",
+		"  s          Open shell in selected worktree ($SHELL / %COMSPEC%)",
 		"  r          Refresh worktrees and status",
+		"  /          Filter worktrees by branch, path, or commit subject",
 		"  ?          Toggle this help view",
-		"  q / esc    Quit without printing (esc closes filter or help first)",
+		"  q / esc    Quit without printing (esc closes filter, dialog, or help first)",
 		"  ctrl+c     Quit immediately without printing",
 		"",
 		th.muted.Render("Press ? or esc to return."),

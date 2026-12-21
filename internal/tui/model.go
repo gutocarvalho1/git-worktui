@@ -2,6 +2,9 @@ package tui
 
 import (
 	"context"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -15,12 +18,23 @@ import (
 // DefaultRefreshInterval is the periodic idle refresh interval.
 const DefaultRefreshInterval = 5 * time.Second
 
-// DataSource supplies worktree listings and streaming status updates to the TUI.
+// DataSource supplies repository queries and worktree actions to the TUI.
 // *core.Repo satisfies DataSource directly.
 type DataSource interface {
 	ListWorktrees(ctx context.Context) ([]core.Worktree, error)
 	StreamWorktreeStatuses(ctx context.Context, worktrees []core.Worktree) <-chan core.WorktreeStatus
+	ListBranches(ctx context.Context) ([]core.Branch, error)
+	ResolveBaseBranch(ctx context.Context, explicitBase string) (string, error)
+	CreateWorktree(ctx context.Context, opts core.CreateOptions) (string, error)
+	InspectRemove(ctx context.Context, wt core.Worktree) (core.RemoveInfo, error)
+	RemoveWorktree(ctx context.Context, opts core.RemoveOptions) (core.RemoveResult, error)
+	StaleWorktrees(ctx context.Context) ([]core.Worktree, error)
+	PruneWorktrees(ctx context.Context, dryRun bool) ([]core.Worktree, error)
+	ResolveEditor(ctx context.Context) (core.Command, error)
+	ResolveShell() string
 }
+
+var _ DataSource = (*core.Repo)(nil)
 
 // Option configures a Model.
 type Option func(*Model)
@@ -50,12 +64,26 @@ func WithNoColor(noColor bool) Option {
 	}
 }
 
+// WithExecProcess overrides the tea.ExecProcess runner used for external
+// editor and shell invocations (primarily for unit tests).
+func WithExecProcess(fn func(*exec.Cmd, tea.ExecCallback) tea.Cmd) Option {
+	return func(m *Model) {
+		if fn != nil {
+			m.execProcess = fn
+		}
+	}
+}
+
 type viewMode int
 
 const (
 	modeList viewMode = iota
 	modeFilter
 	modeHelp
+	modeNew
+	modeRemove
+	modePrune
+	modeExec
 )
 
 type worktreeRow struct {
@@ -88,6 +116,7 @@ type Model struct {
 	now             func() time.Time
 	refreshInterval time.Duration
 	noColor         bool
+	execProcess     func(*exec.Cmd, tea.ExecCallback) tea.Cmd
 
 	mode        viewMode
 	filterInput textinput.Model
@@ -102,6 +131,16 @@ type Model struct {
 
 	refreshCtx    context.Context
 	refreshCancel context.CancelFunc
+
+	actionGen         uint64
+	execGen           uint64
+	pendingSelectPath string
+	newDlg            *newDialog
+	removeDlg         *removeDialog
+	pruneDlg          *pruneDialog
+
+	notice      string
+	noticeIsErr bool
 
 	chosenPath string
 	err        error
@@ -118,6 +157,7 @@ func NewModel(ctx context.Context, source DataSource, opts ...Option) Model {
 		source:          source,
 		now:             time.Now,
 		refreshInterval: DefaultRefreshInterval,
+		execProcess:     tea.ExecProcess,
 		mode:            modeList,
 	}
 
@@ -181,6 +221,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if w := msg.Width - 4; w > 4 {
 			m.filterInput.SetWidth(w)
 		}
+		if m.newDlg != nil {
+			m.newDlg.setWidth(msg.Width)
+		}
 		m.clampCursor()
 		return m, nil
 
@@ -196,7 +239,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.err = nil
 		selectedPath := m.currentSelectedPath()
+		if m.pendingSelectPath != "" {
+			selectedPath = m.pendingSelectPath
+			m.pendingSelectPath = ""
+		}
 		m.rows = mergeWorktrees(m.rows, msg.worktrees)
+		if selectedPath != "" && m.filterQuery() != "" && m.hasRowPath(selectedPath) && !m.hasFilteredRowPath(selectedPath) {
+			m.filterInput.SetValue("")
+		}
 		m.restoreSelection(selectedPath)
 
 		if len(msg.worktrees) == 0 || m.source == nil {
@@ -228,6 +278,33 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tickCmd
 
+	case newBranchesLoadedMsg:
+		return m.handleNewBranchesLoaded(msg)
+
+	case newBaseResolvedMsg:
+		return m.handleNewBaseResolved(msg)
+
+	case worktreeCreatedMsg:
+		return m.handleWorktreeCreated(msg)
+
+	case removeInspectedMsg:
+		return m.handleRemoveInspected(msg)
+
+	case worktreeRemovedMsg:
+		return m.handleWorktreeRemoved(msg)
+
+	case staleWorktreesLoadedMsg:
+		return m.handleStaleWorktreesLoaded(msg)
+
+	case worktreesPrunedMsg:
+		return m.handleWorktreesPruned(msg)
+
+	case editorResolvedMsg:
+		return m.handleEditorResolved(msg)
+
+	case execFinishedMsg:
+		return m.handleExecFinished(msg)
+
 	case tea.KeyPressMsg:
 		return m.updateKey(msg)
 	}
@@ -236,6 +313,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.filterInput, cmd = m.filterInput.Update(msg)
 		return m, cmd
+	}
+	if m.mode == modeNew && m.newDlg != nil {
+		return m.updateNewNonKey(msg)
 	}
 
 	return m, nil
@@ -250,6 +330,14 @@ func (m Model) updateKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.updateFilterKey(msg)
 	case modeHelp:
 		return m.updateHelpKey(msg)
+	case modeNew:
+		return m.updateNewKey(msg)
+	case modeRemove:
+		return m.updateRemoveKey(msg)
+	case modePrune:
+		return m.updatePruneKey(msg)
+	case modeExec:
+		return m, nil
 	default:
 		return m.updateListKey(msg)
 	}
@@ -277,17 +365,50 @@ func (m Model) updateListKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m.quit(row.status.Path)
+	case "n":
+		if m.source == nil {
+			return m, nil
+		}
+		return m.openNewDialog()
+	case "d":
+		if m.source == nil {
+			return m, nil
+		}
+		return m.openRemoveDialog(false)
+	case "D":
+		if m.source == nil {
+			return m, nil
+		}
+		return m.openRemoveDialog(true)
+	case "p":
+		if m.source == nil {
+			return m, nil
+		}
+		return m.openPruneDialog()
+	case "e":
+		if m.source == nil {
+			return m, nil
+		}
+		return m.openEditorAction()
+	case "s":
+		if m.source == nil {
+			return m, nil
+		}
+		return m.openShellAction()
 	case "/":
+		m.clearNotice()
 		m.mode = modeFilter
 		cmd := m.filterInput.Focus()
 		return m, cmd
 	case "?":
+		m.clearNotice()
 		m.mode = modeHelp
 		return m, nil
 	case "r":
 		if m.source == nil {
 			return m, nil
 		}
+		m.clearNotice()
 		return m, m.startRefresh()
 	case "q":
 		return m.quit("")
@@ -483,14 +604,45 @@ func (m Model) visibleRowCapacity() int {
 	if m.err != nil {
 		fixed += 2
 	}
+	if m.notice != "" {
+		fixed += 2
+	}
 	return max(1, m.height-fixed)
+}
+
+func (m *Model) setNotice(msg string, isErr bool) {
+	m.notice = msg
+	m.noticeIsErr = isErr
+}
+
+func (m *Model) clearNotice() {
+	m.notice = ""
+	m.noticeIsErr = false
+}
+
+func (m Model) hasRowPath(path string) bool {
+	for _, r := range m.rows {
+		if samePath(r.status.Path, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func (m Model) hasFilteredRowPath(path string) bool {
+	for _, r := range m.filteredRows() {
+		if samePath(r.status.Path, path) {
+			return true
+		}
+	}
+	return false
 }
 
 func (m *Model) restoreSelection(path string) {
 	rows := m.filteredRows()
 	if path != "" {
 		for i, r := range rows {
-			if r.status.Path == path {
+			if samePath(r.status.Path, path) {
 				m.cursor = i
 				m.clampCursor()
 				return
@@ -498,6 +650,17 @@ func (m *Model) restoreSelection(path string) {
 		}
 	}
 	m.clampCursor()
+}
+
+func samePath(a, b string) bool {
+	ca, cb := filepath.Clean(a), filepath.Clean(b)
+	if ca == cb {
+		return true
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(ca, cb)
+	}
+	return false
 }
 
 func mergeWorktrees(prev []worktreeRow, wts []core.Worktree) []worktreeRow {

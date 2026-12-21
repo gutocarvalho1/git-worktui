@@ -20,8 +20,17 @@ func keyCode(c rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: c} }
 func keyCtrl(r rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: r, Mod: tea.ModCtrl} }
 
 type stubSource struct {
-	listFn   func(ctx context.Context) ([]core.Worktree, error)
-	streamFn func(ctx context.Context, wts []core.Worktree) <-chan core.WorktreeStatus
+	listFn         func(ctx context.Context) ([]core.Worktree, error)
+	streamFn       func(ctx context.Context, wts []core.Worktree) <-chan core.WorktreeStatus
+	listBranchesFn func(ctx context.Context) ([]core.Branch, error)
+	resolveBaseFn  func(ctx context.Context, explicitBase string) (string, error)
+	createFn       func(ctx context.Context, opts core.CreateOptions) (string, error)
+	inspectRmFn    func(ctx context.Context, wt core.Worktree) (core.RemoveInfo, error)
+	removeFn       func(ctx context.Context, opts core.RemoveOptions) (core.RemoveResult, error)
+	staleFn        func(ctx context.Context) ([]core.Worktree, error)
+	pruneFn        func(ctx context.Context, dryRun bool) ([]core.Worktree, error)
+	editorFn       func(ctx context.Context) (core.Command, error)
+	shellFn        func() string
 }
 
 func (s *stubSource) ListWorktrees(ctx context.Context) ([]core.Worktree, error) {
@@ -38,6 +47,72 @@ func (s *stubSource) StreamWorktreeStatuses(ctx context.Context, wts []core.Work
 	ch := make(chan core.WorktreeStatus)
 	close(ch)
 	return ch
+}
+
+func (s *stubSource) ListBranches(ctx context.Context) ([]core.Branch, error) {
+	if s.listBranchesFn != nil {
+		return s.listBranchesFn(ctx)
+	}
+	return nil, nil
+}
+
+func (s *stubSource) ResolveBaseBranch(ctx context.Context, explicitBase string) (string, error) {
+	if s.resolveBaseFn != nil {
+		return s.resolveBaseFn(ctx, explicitBase)
+	}
+	if explicitBase != "" {
+		return explicitBase, nil
+	}
+	return "main", nil
+}
+
+func (s *stubSource) CreateWorktree(ctx context.Context, opts core.CreateOptions) (string, error) {
+	if s.createFn != nil {
+		return s.createFn(ctx, opts)
+	}
+	return "", nil
+}
+
+func (s *stubSource) InspectRemove(ctx context.Context, wt core.Worktree) (core.RemoveInfo, error) {
+	if s.inspectRmFn != nil {
+		return s.inspectRmFn(ctx, wt)
+	}
+	return core.RemoveInfo{Worktree: wt}, nil
+}
+
+func (s *stubSource) RemoveWorktree(ctx context.Context, opts core.RemoveOptions) (core.RemoveResult, error) {
+	if s.removeFn != nil {
+		return s.removeFn(ctx, opts)
+	}
+	return core.RemoveResult{WorktreeRemoved: true}, nil
+}
+
+func (s *stubSource) StaleWorktrees(ctx context.Context) ([]core.Worktree, error) {
+	if s.staleFn != nil {
+		return s.staleFn(ctx)
+	}
+	return nil, nil
+}
+
+func (s *stubSource) PruneWorktrees(ctx context.Context, dryRun bool) ([]core.Worktree, error) {
+	if s.pruneFn != nil {
+		return s.pruneFn(ctx, dryRun)
+	}
+	return nil, nil
+}
+
+func (s *stubSource) ResolveEditor(ctx context.Context) (core.Command, error) {
+	if s.editorFn != nil {
+		return s.editorFn(ctx)
+	}
+	return core.Command{}, core.ErrNoEditor
+}
+
+func (s *stubSource) ResolveShell() string {
+	if s.shellFn != nil {
+		return s.shellFn()
+	}
+	return "/bin/sh"
 }
 
 func sampleWorktrees() []core.Worktree {
