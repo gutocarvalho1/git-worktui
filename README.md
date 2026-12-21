@@ -24,6 +24,8 @@ Requires `git` to be available on your `PATH`.
 brew install gutocarvalho1/tap/git-wt
 ```
 
+Installed from the [`gutocarvalho1/homebrew-tap`](https://github.com/gutocarvalho1/homebrew-tap) cask.
+
 ### GitHub Releases
 
 Download a prebuilt archive for `linux`, `darwin`, or `windows` (`amd64` or `arm64`) from [GitHub Releases](https://github.com/gutocarvalho1/git-wt/releases), extract the `git-wt` (or `git-wt.exe`) binary, and place it on your `PATH`.
@@ -109,7 +111,7 @@ Create a new linked worktree for `<branch>` and print only its path on `stdout`.
 - Branch resolution:
   1. If a local branch `<branch>` already exists, check it out into the new linked worktree.
   2. Otherwise, if `--base <ref>` is specified, create `<branch>` from `<ref>`.
-  3. Otherwise, if `<branch>` exists on a single remote (or matches `checkout.defaultRemote` when on multiple remotes), create a local branch tracking that remote branch. If it exists on multiple remotes without `checkout.defaultRemote`, refuse and ask for `--base <remote>/<branch>`.
+  3. Otherwise, if `<branch>` exists on a single remote, create a local branch tracking that remote branch. If it exists on multiple remotes, refuse and ask for `--base <remote>/<branch>`.
   4. Otherwise, create `<branch>` from the resolved base branch (see [Configuration](#configuration)).
 
 #### `git wt rm <branch|path> [--force] [--delete-branch]`
@@ -155,7 +157,6 @@ Setting any non-empty `NO_COLOR` environment variable (per [no-color.org](https:
 | --- | --- |
 | `j` / `↓` | Move selection down |
 | `k` / `↑` | Move selection up |
-| `Home` / `End` | Move to first / last worktree |
 | `enter` | Go to selected worktree (prints path on `stdout`) |
 | `n` | Open **New worktree** dialog |
 | `d` | **Remove** selected linked worktree |
