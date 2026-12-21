@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/gutocarvalho1/git-wt/internal/git"
@@ -22,9 +21,9 @@ type WorktreeLockedError struct {
 
 func (e *WorktreeLockedError) Error() string {
 	if e.Reason != "" {
-		return fmt.Sprintf("worktree %q is locked (%s); run \"git worktree unlock %s\" first", e.Path, e.Reason, e.Path)
+		return fmt.Sprintf("worktree %s is locked (%s); run \"git worktree unlock %s\" first", e.Path, e.Reason, e.Path)
 	}
-	return fmt.Sprintf("worktree %q is locked; run \"git worktree unlock %s\" first", e.Path, e.Path)
+	return fmt.Sprintf("worktree %s is locked; run \"git worktree unlock %s\" first", e.Path, e.Path)
 }
 
 // WorktreeDirtyError reports that a worktree has uncommitted or untracked changes.
@@ -47,9 +46,9 @@ func (e *WorktreeDirtyError) Error() string {
 		parts = append(parts, fmt.Sprintf("%d untracked", e.Untracked))
 	}
 	if len(parts) > 0 {
-		return fmt.Sprintf("worktree %q has uncommitted or untracked changes (%s); pass --force to remove it anyway", e.Path, strings.Join(parts, ", "))
+		return fmt.Sprintf("worktree %s has uncommitted or untracked changes (%s); pass --force to remove it anyway", e.Path, strings.Join(parts, ", "))
 	}
-	return fmt.Sprintf("worktree %q has uncommitted or untracked changes; pass --force to remove it anyway", e.Path)
+	return fmt.Sprintf("worktree %s has uncommitted or untracked changes; pass --force to remove it anyway", e.Path)
 }
 
 // BranchDeleteError reports that a worktree was removed, but deleting its branch failed.
@@ -127,16 +126,14 @@ func (r *Repo) FindWorktree(ctx context.Context, target, wd string) (Worktree, e
 		baseDir = r.WorktreeRoot
 	}
 	candidateClean := resolveLookupPath(target, baseDir)
-	candidateCanon := canonicalPath(candidateClean)
 
 	for _, wt := range worktrees {
-		wtClean := filepath.Clean(wt.Path)
-		if samePath(candidateClean, wtClean) || samePath(candidateCanon, canonicalPath(wtClean)) {
+		if SamePath(candidateClean, wt.Path) {
 			return wt, nil
 		}
 	}
 
-	return Worktree{}, fmt.Errorf("%w: %q", ErrWorktreeNotFound, target)
+	return Worktree{}, fmt.Errorf("%w: %s", ErrWorktreeNotFound, target)
 }
 
 // InspectRemove gathers working tree counts, unpushed commit count, and base-branch
@@ -234,7 +231,7 @@ func (r *Repo) RemoveWorktree(ctx context.Context, opts RemoveOptions) (RemoveRe
 	if err := git.RemoveWorktree(ctx, r.MainWorktree, wt.Path, opts.Force); err != nil {
 		return RemoveResult{Worktree: wt}, err
 	}
-	if samePath(canonicalPath(wt.Path), canonicalPath(r.WorktreeRoot)) {
+	if SamePath(wt.Path, r.WorktreeRoot) {
 		r.WorktreeRoot = r.MainWorktree
 	}
 
@@ -249,7 +246,7 @@ func (r *Repo) RemoveWorktree(ctx context.Context, opts RemoveOptions) (RemoveRe
 				Err: errors.New("worktree had a detached HEAD; no branch to delete"),
 			}
 		}
-		if err := git.DeleteBranch(ctx, r.WorktreeRoot, wt.Branch); err != nil {
+		if err := git.DeleteBranch(ctx, r.MainWorktree, wt.Branch); err != nil {
 			return result, &BranchDeleteError{
 				Branch: wt.Branch,
 				Err:    err,
@@ -298,42 +295,4 @@ func resolveLookupPath(target, wd string) string {
 		p = filepath.Join(wd, p)
 	}
 	return filepath.Clean(p)
-}
-
-func canonicalPath(p string) string {
-	clean := filepath.Clean(p)
-	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
-		return filepath.Clean(resolved)
-	}
-
-	// Walk up until an existing ancestor can be resolved so stale worktree paths
-	// inside symlinked parent directories still match git's canonical paths.
-	var tail []string
-	cur := clean
-	for {
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return clean
-		}
-		tail = append(tail, filepath.Base(cur))
-		cur = parent
-		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
-			parts := make([]string, 0, len(tail)+1)
-			parts = append(parts, resolved)
-			for i := len(tail) - 1; i >= 0; i-- {
-				parts = append(parts, tail[i])
-			}
-			return filepath.Clean(filepath.Join(parts...))
-		}
-	}
-}
-
-func samePath(a, b string) bool {
-	if a == b {
-		return true
-	}
-	if runtime.GOOS == "windows" {
-		return strings.EqualFold(a, b)
-	}
-	return false
 }

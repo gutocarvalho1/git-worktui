@@ -378,6 +378,77 @@ func TestCreateWorktree_NewBranchAndOverrides(t *testing.T) {
 		}
 	})
 
+	t.Run("new branch from refs/remotes/origin/HEAD does not auto-track origin/main", func(t *testing.T) {
+		tr := testrepo.New(t)
+		tr.AddBareRemote("origin")
+		tr.Git(tr.Root, "push", "-u", "origin", "main")
+		tr.SetRemoteHead("origin", "main")
+
+		repo, err := core.DiscoverRepo(ctx, tr.Root)
+		if err != nil {
+			t.Fatalf("DiscoverRepo: %v", err)
+		}
+		wtPath, err := repo.CreateWorktree(ctx, core.CreateOptions{Branch: "feat/no-auto-track"})
+		if err != nil {
+			t.Fatalf("CreateWorktree: %v", err)
+		}
+
+		wt, err := repo.FindWorktree(ctx, wtPath, tr.Root)
+		if err != nil {
+			t.Fatalf("FindWorktree: %v", err)
+		}
+		ws := repo.WorktreeStatus(ctx, wt)
+		if ws.Err != nil {
+			t.Fatalf("WorktreeStatus: %v", ws.Err)
+		}
+		if ws.HasUpstream {
+			t.Errorf("new branch from origin/main unexpectedly has upstream: %+v", ws)
+		}
+	})
+
+	t.Run("symlinked wt.dir returns canonical path matching ListWorktrees", func(t *testing.T) {
+		tr := testrepo.New(t)
+		realHome := filepath.Join(tr.BaseDir, "real-worktree-home")
+		if err := os.MkdirAll(realHome, 0o755); err != nil {
+			t.Fatalf("mkdir realHome: %v", err)
+		}
+		linkHome := filepath.Join(tr.BaseDir, "link-worktree-home")
+		if err := os.Symlink(realHome, linkHome); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		tr.Git(tr.Root, "config", "wt.dir", linkHome)
+
+		repo, err := core.DiscoverRepo(ctx, tr.Root)
+		if err != nil {
+			t.Fatalf("DiscoverRepo: %v", err)
+		}
+		createdPath, err := repo.CreateWorktree(ctx, core.CreateOptions{Branch: "feat/symlink"})
+		if err != nil {
+			t.Fatalf("CreateWorktree: %v", err)
+		}
+		wantCanonical := filepath.Join(realHome, "feat-symlink")
+		if createdPath != wantCanonical {
+			t.Errorf("CreateWorktree returned %q, want canonical %q", createdPath, wantCanonical)
+		}
+
+		wts, err := repo.ListWorktrees(ctx)
+		if err != nil {
+			t.Fatalf("ListWorktrees: %v", err)
+		}
+		var found bool
+		for _, wt := range wts {
+			if wt.Branch == "feat/symlink" {
+				found = true
+				if wt.Path != createdPath {
+					t.Errorf("ListWorktrees path = %q, CreateWorktree path = %q; want exact match", wt.Path, createdPath)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("created worktree feat/symlink not found in ListWorktrees: %+v", wts)
+		}
+	})
+
 	t.Run("fails with ErrNoBaseBranch when no base branch can be determined", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.Git(tr.Root, "branch", "-m", "main", "trunk")
@@ -446,7 +517,7 @@ func TestCreateWorktree_RemoteOnlyBranch(t *testing.T) {
 		}
 	})
 
-	t.Run("ambiguous branch on two remotes refuses without --base and works with --base or checkout.defaultRemote", func(t *testing.T) {
+	t.Run("ambiguous branch on two remotes refuses without --base and works with --base", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.AddBareRemote("origin")
 		tr.AddBareRemote("upstream")
@@ -455,7 +526,7 @@ func TestCreateWorktree_RemoteOnlyBranch(t *testing.T) {
 
 		// Push different commits for the same branch name to origin and upstream.
 		tr.Git(tr.Root, "checkout", "-b", "feat/shared")
-		originSHA := tr.CommitFile(tr.Root, "origin.txt", "origin\n", "Origin commit")
+		tr.CommitFile(tr.Root, "origin.txt", "origin\n", "Origin commit")
 		tr.Git(tr.Root, "push", "origin", "feat/shared")
 		upstreamSHA := tr.CommitFile(tr.Root, "upstream.txt", "upstream\n", "Upstream commit")
 		tr.Git(tr.Root, "push", "upstream", "feat/shared")
@@ -468,7 +539,9 @@ func TestCreateWorktree_RemoteOnlyBranch(t *testing.T) {
 			t.Fatalf("DiscoverRepo: %v", err)
 		}
 
-		// Ambiguous without --base returns AmbiguousBranchError and leaves no directory behind.
+		// Ambiguous without --base returns AmbiguousBranchError (even if checkout.defaultRemote is set)
+		// and leaves no directory behind.
+		tr.Git(tr.Root, "config", "checkout.defaultRemote", "origin")
 		_, err = repo.CreateWorktree(ctx, core.CreateOptions{Branch: "feat/shared"})
 		var ambErr *core.AmbiguousBranchError
 		if !errors.As(err, &ambErr) {
@@ -489,7 +562,7 @@ func TestCreateWorktree_RemoteOnlyBranch(t *testing.T) {
 			t.Errorf("ambiguous error left target path %q behind", expectedPath)
 		}
 
-		// Explicit --base disambiguates to upstream/feat/shared.
+		// Explicit --base disambiguates to upstream/feat/shared and sets up tracking.
 		wtUpstream, err := repo.CreateWorktree(ctx, core.CreateOptions{
 			Branch: "feat/shared",
 			Base:   "upstream/feat/shared",
@@ -502,22 +575,6 @@ func TestCreateWorktree_RemoteOnlyBranch(t *testing.T) {
 		}
 		if got := tr.Git(wtUpstream, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"); got != "upstream/feat/shared" {
 			t.Errorf("upstream = %q, want %q", got, "upstream/feat/shared")
-		}
-
-		// Clean up branch/worktree and verify checkout.defaultRemote also disambiguates.
-		tr.Git(tr.Root, "worktree", "remove", wtUpstream)
-		tr.Git(tr.Root, "branch", "-D", "feat/shared")
-		tr.Git(tr.Root, "config", "checkout.defaultRemote", "origin")
-
-		wtOrigin, err := repo.CreateWorktree(ctx, core.CreateOptions{Branch: "feat/shared"})
-		if err != nil {
-			t.Fatalf("CreateWorktree with checkout.defaultRemote=origin: %v", err)
-		}
-		if got := tr.Git(wtOrigin, "rev-parse", "HEAD"); got != originSHA {
-			t.Errorf("HEAD = %s, want origin commit %s", got, originSHA)
-		}
-		if got := tr.Git(wtOrigin, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"); got != "origin/feat/shared" {
-			t.Errorf("upstream = %q, want %q", got, "origin/feat/shared")
 		}
 	})
 }
@@ -638,5 +695,19 @@ func TestCreateWorktree_BranchAlreadyCheckedOut(t *testing.T) {
 	var checkedOutErr *core.BranchCheckedOutError
 	if !errors.As(err, &checkedOutErr) || checkedOutErr.WorktreePath != createdPath {
 		t.Fatalf("re-creating checked-out branch: error = %v, want BranchCheckedOutError naming %q", err, createdPath)
+	}
+}
+
+func TestCreateErrorMessages_PreserveWindowsPaths(t *testing.T) {
+	const winPath = `C:\Users\alice\repo.worktrees\feat-x`
+
+	pathErr := (&core.PathExistsError{Path: winPath}).Error()
+	if !strings.Contains(pathErr, winPath) || strings.Contains(pathErr, `\\`) {
+		t.Errorf("PathExistsError.Error() = %q, want unescaped path %s", pathErr, winPath)
+	}
+
+	checkedOutErr := (&core.BranchCheckedOutError{Branch: "feat/x", WorktreePath: winPath}).Error()
+	if !strings.Contains(checkedOutErr, winPath) || strings.Contains(checkedOutErr, `\\`) {
+		t.Errorf("BranchCheckedOutError.Error() = %q, want unescaped path %s", checkedOutErr, winPath)
 	}
 }

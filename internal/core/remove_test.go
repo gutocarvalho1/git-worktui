@@ -527,6 +527,39 @@ func TestRemoveWorktree_TargetsAndDeleteBranch(t *testing.T) {
 		}
 	})
 
+	t.Run("delete-branch from another linked worktree deletes branch merged into main", func(t *testing.T) {
+		tr := testrepo.New(t)
+		wtB := tr.AddWorktree("wt-b", "feat/b")
+		tr.CommitFile(wtB, "b.txt", "b\n", "Unmerged work on B")
+
+		wtA := tr.AddWorktree("wt-a", "feat/a")
+		tr.CommitFile(wtA, "a.txt", "a\n", "Feature A")
+		tr.Git(tr.Root, "merge", "--no-ff", "-m", "Merge feat/a", "feat/a")
+
+		repoFromB, err := core.DiscoverRepo(ctx, wtB)
+		if err != nil {
+			t.Fatalf("DiscoverRepo(wtB): %v", err)
+		}
+
+		res, err := repoFromB.RemoveWorktree(ctx, core.RemoveOptions{
+			Target:       "feat/a",
+			WorkDir:      wtB,
+			DeleteBranch: true,
+		})
+		if err != nil {
+			t.Fatalf("RemoveWorktree(feat/a from wtB, DeleteBranch: true): %v", err)
+		}
+		if !res.WorktreeRemoved || !res.BranchDeleted {
+			t.Errorf("result = %+v, want WorktreeRemoved=true BranchDeleted=true", res)
+		}
+		if _, err := os.Stat(wtA); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("worktree %q still exists", wtA)
+		}
+		if exists, err := git.LocalBranchExists(ctx, tr.Root, "feat/a"); err != nil || exists {
+			t.Errorf("merged branch feat/a should be deleted (exists=%v, err=%v)", exists, err)
+		}
+	})
+
 	t.Run("delete-branch on an unmerged branch removes worktree, returns BranchDeleteError, and keeps branch", func(t *testing.T) {
 		tr := testrepo.New(t)
 		wtPath := tr.AddWorktree("wt-unmerged", "feat/unmerged")
@@ -685,5 +718,21 @@ func TestRemoveWorktree_RemovingCurrentWorktreeStillAllowsListRefresh(t *testing
 	}
 	if len(remaining) != 1 || !remaining[0].Main {
 		t.Errorf("remaining worktrees = %+v, want only main", remaining)
+	}
+}
+
+func TestRemoveErrorMessages_PreserveWindowsPaths(t *testing.T) {
+	const winPath = `C:\Users\alice\repo.worktrees\feat-x`
+
+	for _, err := range []error{
+		&core.WorktreeLockedError{Path: winPath},
+		&core.WorktreeLockedError{Path: winPath, Reason: "external drive"},
+		&core.WorktreeDirtyError{Path: winPath},
+		&core.WorktreeDirtyError{Path: winPath, Staged: 1, Unstaged: 2, Untracked: 3},
+	} {
+		msg := err.Error()
+		if !strings.Contains(msg, winPath) || strings.Contains(msg, `\\`) {
+			t.Errorf("%T.Error() = %q, want unescaped path %s", err, msg, winPath)
+		}
 	}
 }

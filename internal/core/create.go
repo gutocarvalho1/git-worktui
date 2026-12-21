@@ -21,7 +21,7 @@ type PathExistsError struct {
 }
 
 func (e *PathExistsError) Error() string {
-	return fmt.Sprintf("target path %q already exists; use --path to choose a different directory", e.Path)
+	return fmt.Sprintf("target path %s already exists; use --path to choose a different directory", e.Path)
 }
 
 // BranchCheckedOutError reports that a branch is already checked out in another worktree.
@@ -31,7 +31,7 @@ type BranchCheckedOutError struct {
 }
 
 func (e *BranchCheckedOutError) Error() string {
-	return fmt.Sprintf("branch %q is already checked out in worktree %q", e.Branch, e.WorktreePath)
+	return fmt.Sprintf("branch %q is already checked out in worktree %s", e.Branch, e.WorktreePath)
 }
 
 // AmbiguousBranchError reports that a remote-only branch exists on multiple remotes.
@@ -195,7 +195,7 @@ func (r *Repo) CreateWorktree(ctx context.Context, opts CreateOptions) (string, 
 	if _, err := os.Lstat(targetPath); err == nil {
 		return "", &PathExistsError{Path: targetPath}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("check target path %q: %w", targetPath, err)
+		return "", fmt.Errorf("check target path %s: %w", targetPath, err)
 	}
 
 	localExists, err := git.LocalBranchExists(ctx, r.WorktreeRoot, branch)
@@ -206,36 +206,36 @@ func (r *Repo) CreateWorktree(ctx context.Context, opts CreateOptions) (string, 
 		if err := git.AddWorktree(ctx, r.WorktreeRoot, targetPath, branch); err != nil {
 			return "", err
 		}
-		return targetPath, nil
-	}
-
-	if explicitBase := strings.TrimSpace(opts.Base); explicitBase != "" {
-		if err := git.AddWorktreeNewBranch(ctx, r.WorktreeRoot, targetPath, branch, explicitBase); err != nil {
-			return "", err
-		}
-		return targetPath, nil
+		return resolveCreatedPath(targetPath), nil
 	}
 
 	remoteMatches, err := git.FindRemoteBranches(ctx, r.WorktreeRoot, branch)
 	if err != nil {
 		return "", err
 	}
+
+	if explicitBase := strings.TrimSpace(opts.Base); explicitBase != "" {
+		for _, m := range remoteMatches {
+			if explicitBase == m.ShortRef() || explicitBase == m.FullRef {
+				if err := git.AddWorktreeTracking(ctx, r.WorktreeRoot, targetPath, branch, m.FullRef); err != nil {
+					return "", err
+				}
+				return resolveCreatedPath(targetPath), nil
+			}
+		}
+		if err := git.AddWorktreeNewBranch(ctx, r.WorktreeRoot, targetPath, branch, explicitBase); err != nil {
+			return "", err
+		}
+		return resolveCreatedPath(targetPath), nil
+	}
+
 	if len(remoteMatches) == 1 {
 		if err := git.AddWorktreeTracking(ctx, r.WorktreeRoot, targetPath, branch, remoteMatches[0].FullRef); err != nil {
 			return "", err
 		}
-		return targetPath, nil
+		return resolveCreatedPath(targetPath), nil
 	}
 	if len(remoteMatches) > 1 {
-		if match, ok, err := r.matchDefaultRemote(ctx, remoteMatches); err != nil {
-			return "", err
-		} else if ok {
-			if err := git.AddWorktreeTracking(ctx, r.WorktreeRoot, targetPath, branch, match.FullRef); err != nil {
-				return "", err
-			}
-			return targetPath, nil
-		}
-
 		remotes := make([]string, len(remoteMatches))
 		for i, m := range remoteMatches {
 			remotes[i] = m.ShortRef()
@@ -253,7 +253,14 @@ func (r *Repo) CreateWorktree(ctx context.Context, opts CreateOptions) (string, 
 	if err := git.AddWorktreeNewBranch(ctx, r.WorktreeRoot, targetPath, branch, base); err != nil {
 		return "", err
 	}
-	return targetPath, nil
+	return resolveCreatedPath(targetPath), nil
+}
+
+func resolveCreatedPath(p string) string {
+	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+		return filepath.Clean(resolved)
+	}
+	return filepath.Clean(p)
 }
 
 func (r *Repo) resolveTargetPath(ctx context.Context, branch, explicitPath string) (string, error) {
@@ -274,18 +281,4 @@ func (r *Repo) resolveTargetPath(ctx context.Context, branch, explicitPath strin
 		return "", fmt.Errorf("invalid branch name %q", branch)
 	}
 	return filepath.Join(home, slug), nil
-}
-
-func (r *Repo) matchDefaultRemote(ctx context.Context, matches []git.BranchRef) (git.BranchRef, bool, error) {
-	defaultRemote, ok, err := git.ConfigGet(ctx, r.WorktreeRoot, "checkout.defaultRemote")
-	if err != nil || !ok {
-		return git.BranchRef{}, false, err
-	}
-	defaultRemote = strings.TrimSpace(defaultRemote)
-	for _, m := range matches {
-		if m.Remote == defaultRemote {
-			return m, true, nil
-		}
-	}
-	return git.BranchRef{}, false, nil
 }

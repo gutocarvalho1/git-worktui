@@ -3,11 +3,46 @@ package core_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/gutocarvalho1/git-wt/internal/core"
 	"github.com/gutocarvalho1/git-wt/internal/testrepo"
 )
+
+func TestSamePath(t *testing.T) {
+	base := t.TempDir()
+	realDir := filepath.Join(base, "real")
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatalf("mkdir real: %v", err)
+	}
+
+	if !core.SamePath(realDir, filepath.Join(realDir, ".")) {
+		t.Error("SamePath should match cleaned equivalent paths")
+	}
+	if core.SamePath("", ".") {
+		t.Error("SamePath(\"\", \".\") = true, want false")
+	}
+	if !core.SamePath("", "") {
+		t.Error("SamePath(\"\", \"\") = false, want true")
+	}
+	if core.SamePath(realDir, filepath.Join(base, "other")) {
+		t.Error("SamePath should be false for distinct directories")
+	}
+
+	linkDir := filepath.Join(base, "link")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	if !core.SamePath(realDir, linkDir) {
+		t.Errorf("SamePath(%q, %q) = false, want true for symlinked directory", realDir, linkDir)
+	}
+	if !core.SamePath(filepath.Join(realDir, "missing-leaf"), filepath.Join(linkDir, "missing-leaf")) {
+		t.Error("SamePath should resolve symlinked ancestor even when leaf does not exist")
+	}
+}
 
 func TestRepoWorktreePath(t *testing.T) {
 	ctx := context.Background()
