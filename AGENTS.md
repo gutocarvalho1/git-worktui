@@ -11,3 +11,11 @@ Five canonical roles, label string equal to name: `needs-triage`, `needs-info`, 
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Conventions
+
+- **Branches**: `<type>/issue-<n>-description`, e.g. `feat/issue-4-new-command`.
+- **Commits**: `<type>(<scope>): <Imperative message> (#<n>)`, e.g. `feat(cli): Add new command (#4)`.
+- **Types**: `feat`, `fix`, `refactor`, `test`, `docs`, `ci`, `chore`.
+- **Scopes** (fixed set, don't invent new ones): `core`, `git`, `cli`, `tui`, `release`, `ci`, `docs`.
+- **Spec**: the v0.1.0 spec lives in issue #1. Read `GLOSSARY.md` and `docs/adr/` before working on any issue.
