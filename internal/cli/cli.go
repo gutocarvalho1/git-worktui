@@ -6,6 +6,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+
+	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-wt/internal/tui"
 )
 
 const (
@@ -31,8 +34,7 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 
 	rest := rootFlags.Args()
 	if len(rest) == 0 {
-		writeRootUsage(stderr)
-		return ExitUsage
+		return runTUI(ctx, wd, stdout, stderr)
 	}
 
 	switch rest[0] {
@@ -52,12 +54,29 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	}
 }
 
+func runTUI(ctx context.Context, wd string, stdout, stderr io.Writer) int {
+	repo, err := core.DiscoverRepo(ctx, wd)
+	if err != nil {
+		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		return ExitError
+	}
+
+	if err := tui.Run(ctx, repo, stdout); err != nil {
+		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		return ExitError
+	}
+
+	return ExitOK
+}
+
 func writeRootUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: git wt <command>")
+	fmt.Fprintln(w, "Usage: git wt [command]")
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "Run with no arguments to open the interactive TUI.")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
-	fmt.Fprintln(w, "  list    List worktrees for the current repository")
-	fmt.Fprintln(w, "  path    Print the path of the worktree for a branch")
+	fmt.Fprintln(w, "  list        List worktrees for the current repository")
+	fmt.Fprintln(w, "  path        Print the path of the worktree for a branch")
 	fmt.Fprintln(w, "  shell-init  Print a shell wrapper function (gwt)")
-	fmt.Fprintln(w, "  help    Show this help message")
+	fmt.Fprintln(w, "  help        Show this help message")
 }

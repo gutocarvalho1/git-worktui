@@ -340,7 +340,7 @@ printf '%s\n' "$(pwd -P)"
 				if stdout != tr.Root+"\n" {
 					t.Errorf("stdout = %q, want %q", stdout, tr.Root+"\n")
 				}
-				if !strings.Contains(stderr, "Usage: git wt <command>") {
+				if !strings.Contains(stderr, "Usage: git wt [command]") {
 					t.Errorf("stderr = %q, want root usage", stderr)
 				}
 			})
