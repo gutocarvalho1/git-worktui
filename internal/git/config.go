@@ -2,7 +2,6 @@ package git
 
 import (
 	"context"
-	"errors"
 	"strings"
 )
 
@@ -11,8 +10,7 @@ import (
 func ConfigGet(ctx context.Context, dir, key string) (string, bool, error) {
 	out, err := Run(ctx, dir, "config", "--get", key)
 	if err != nil {
-		var cmdErr *CommandError
-		if errors.As(err, &cmdErr) && cmdErr.ExitCode == 1 {
+		if isExitCode(err, 1) {
 			return "", false, nil
 		}
 		return "", false, err
@@ -26,8 +24,7 @@ func ConfigGet(ctx context.Context, dir, key string) (string, bool, error) {
 func ConfigGetPath(ctx context.Context, dir, key string) (string, bool, error) {
 	out, err := Run(ctx, dir, "config", "--type=path", "--get", key)
 	if err != nil {
-		var cmdErr *CommandError
-		if errors.As(err, &cmdErr) && cmdErr.ExitCode == 1 {
+		if isExitCode(err, 1) {
 			return "", false, nil
 		}
 		return "", false, err

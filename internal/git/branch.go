@@ -2,7 +2,6 @@ package git
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 )
@@ -26,8 +25,7 @@ func (b BranchRef) ShortRef() string {
 func LocalBranchExists(ctx context.Context, dir, branch string) (bool, error) {
 	_, err := Run(ctx, dir, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	if err != nil {
-		var cmdErr *CommandError
-		if errors.As(err, &cmdErr) && cmdErr.ExitCode == 1 {
+		if isExitCode(err, 1) {
 			return false, nil
 		}
 		return false, err
@@ -39,8 +37,7 @@ func LocalBranchExists(ctx context.Context, dir, branch string) (bool, error) {
 func RefResolvesToCommit(ctx context.Context, dir, ref string) (bool, error) {
 	_, err := Run(ctx, dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if err != nil {
-		var cmdErr *CommandError
-		if errors.As(err, &cmdErr) && cmdErr.ExitCode == 1 {
+		if isExitCode(err, 1) {
 			return false, nil
 		}
 		return false, err
@@ -53,8 +50,7 @@ func RefResolvesToCommit(ctx context.Context, dir, ref string) (bool, error) {
 func SymbolicRefShort(ctx context.Context, dir, ref string) (string, bool, error) {
 	out, err := Run(ctx, dir, "symbolic-ref", "--quiet", "--short", ref)
 	if err != nil {
-		var cmdErr *CommandError
-		if errors.As(err, &cmdErr) && cmdErr.ExitCode == 1 {
+		if isExitCode(err, 1) {
 			return "", false, nil
 		}
 		return "", false, err

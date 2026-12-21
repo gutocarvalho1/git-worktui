@@ -1,9 +1,6 @@
 package git
 
-import (
-	"context"
-	"errors"
-)
+import "context"
 
 // RemoveWorktree removes the linked worktree at path via `git worktree remove`.
 // When force is true, a single `--force` flag is passed so dirty worktrees can be
@@ -36,8 +33,7 @@ func PruneWorktrees(ctx context.Context, repoDir string) error {
 func IsAncestor(ctx context.Context, repoDir, ancestor, descendant string) (bool, error) {
 	_, err := Run(ctx, repoDir, "merge-base", "--is-ancestor", ancestor, descendant)
 	if err != nil {
-		var cmdErr *CommandError
-		if errors.As(err, &cmdErr) && cmdErr.ExitCode == 1 {
+		if isExitCode(err, 1) {
 			return false, nil
 		}
 		return false, err
