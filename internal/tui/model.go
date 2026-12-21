@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-wt/internal/format"
 )
 
 // DefaultRefreshInterval is the periodic idle refresh interval.
@@ -487,7 +488,7 @@ func (m Model) filteredRows() []worktreeRow {
 }
 
 func matchesFilter(r worktreeRow, queryLower string) bool {
-	if strings.Contains(strings.ToLower(formatBranch(r.status.Worktree)), queryLower) {
+	if strings.Contains(strings.ToLower(format.Branch(r.status.Worktree)), queryLower) {
 		return true
 	}
 	if strings.Contains(strings.ToLower(r.status.Path), queryLower) {

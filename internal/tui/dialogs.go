@@ -3,6 +3,8 @@ package tui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/gutocarvalho1/git-wt/internal/format"
 )
 
 const maxVisibleSuggestions = 8
@@ -158,7 +160,7 @@ func (d *removeDialog) view(width int, th theme) string {
 
 	lines = append(
 		lines,
-		capLineWidth(fmt.Sprintf("Worktree:     %s", sanitizeCell(formatBranch(wt))), width),
+		capLineWidth(fmt.Sprintf("Worktree:     %s", sanitizeCell(format.Branch(wt))), width),
 		capLineWidth(fmt.Sprintf("Path:         %s", sanitizeCell(wt.Path)), width),
 		"",
 	)
@@ -267,7 +269,7 @@ func (d *pruneDialog) view(width int, th theme) string {
 	lines = append(lines, capLineWidth(prompt, width), "")
 
 	for _, wt := range d.stale {
-		entry := fmt.Sprintf("  - %s  %s", sanitizeCell(formatBranch(wt)), sanitizeCell(wt.Path))
+		entry := fmt.Sprintf("  - %s  %s", sanitizeCell(format.Branch(wt)), sanitizeCell(wt.Path))
 		lines = append(lines, capLineWidth(entry, width))
 	}
 

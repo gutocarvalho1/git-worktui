@@ -360,6 +360,58 @@ func TestRunList_JSON(t *testing.T) {
 	})
 }
 
+func TestRunList_StatusErrorExitsNonZero(t *testing.T) {
+	tr := testrepo.New(t)
+	broken := tr.AddWorktree("wt-broken", "feat/broken")
+
+	// Corrupt the linked worktree's .git file so `git worktree list` in main
+	// still sees the worktree as present (not stale), while `git status` inside
+	// the linked worktree fails.
+	missingGitDir := filepath.Join(tr.BaseDir, "nonexistent-gitdir")
+	if err := os.WriteFile(filepath.Join(broken, ".git"), []byte("gitdir: "+filepath.ToSlash(missingGitDir)+"\n"), 0o644); err != nil {
+		t.Fatalf("corrupt .git file: %v", err)
+	}
+
+	t.Run("table reports error on stderr, marks row as error, and exits 1", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := cli.Run(context.Background(), []string{"list"}, tr.Root, &stdout, &stderr)
+		if code != cli.ExitError {
+			t.Fatalf("exit code = %d, want %d (stdout=%q stderr=%q)", code, cli.ExitError, stdout.String(), stderr.String())
+		}
+		if !strings.Contains(stderr.String(), broken) {
+			t.Errorf("stderr = %q, want error mentioning %q", stderr.String(), broken)
+		}
+		out := stdout.String()
+		if !strings.Contains(out, tr.Root) || !strings.Contains(out, "clean") {
+			t.Errorf("expected healthy main row in table:\n%s", out)
+		}
+		var brokenRow string
+		for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n")[1:] {
+			if strings.Contains(line, broken) {
+				brokenRow = line
+				break
+			}
+		}
+		if brokenRow == "" || !strings.Contains(brokenRow, "error") {
+			t.Errorf("expected broken worktree row marked 'error' in table:\n%s", out)
+		}
+	})
+
+	t.Run("json reports error on stderr, writes nothing to stdout, and exits 1", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		code := cli.Run(context.Background(), []string{"list", "--json"}, tr.Root, &stdout, &stderr)
+		if code != cli.ExitError {
+			t.Fatalf("exit code = %d, want %d (stdout=%q stderr=%q)", code, cli.ExitError, stdout.String(), stderr.String())
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("expected empty stdout when status computation fails, got:\n%s", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), broken) {
+			t.Errorf("stderr = %q, want error mentioning %q", stderr.String(), broken)
+		}
+	})
+}
+
 func TestRunList_OutsideRepo(t *testing.T) {
 	for _, args := range [][]string{{"list"}, {"list", "--json"}} {
 		var stdout, stderr bytes.Buffer

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-wt/internal/format"
 )
 
 type jsonCommit struct {
@@ -69,13 +70,18 @@ func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 		return ExitError
 	}
 
+	hasStatusErr := false
 	for _, ws := range statuses {
 		if ws.Err != nil {
+			hasStatusErr = true
 			fmt.Fprintf(stderr, "git-wt: %s: %v\n", ws.Path, ws.Err)
 		}
 	}
 
 	if *jsonOut {
+		if hasStatusErr {
+			return ExitError
+		}
 		if err := writeWorktreeJSON(stdout, statuses); err != nil {
 			fmt.Fprintf(stderr, "git-wt: %v\n", err)
 			return ExitError
@@ -88,6 +94,9 @@ func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 		return ExitError
 	}
 
+	if hasStatusErr {
+		return ExitError
+	}
 	return ExitOK
 }
 
@@ -132,11 +141,11 @@ func writeWorktreeTable(w io.Writer, statuses []core.WorktreeStatus, now time.Ti
 	}
 
 	for _, ws := range statuses {
-		branch := formatBranch(ws.Worktree)
-		dirty := formatDirtyStatus(ws)
-		upstream := formatUpstream(ws)
-		lastCommit := formatLastCommit(ws, now)
-		flags := formatFlags(ws.Worktree)
+		branch := format.Branch(ws.Worktree)
+		dirty := format.DirtyStatus(ws)
+		upstream := format.Upstream(ws)
+		lastCommit := format.LastCommit(ws, now)
+		flags := format.Flags(ws.Worktree)
 
 		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", branch, ws.Path, dirty, upstream, lastCommit, flags); err != nil {
 			return err
@@ -154,105 +163,4 @@ func writeWorktreeTable(w io.Writer, statuses []core.WorktreeStatus, now time.Ti
 		}
 	}
 	return nil
-}
-
-func formatBranch(wt core.Worktree) string {
-	switch {
-	case wt.Detached:
-		return "(detached)"
-	case wt.Bare:
-		return "(bare)"
-	case wt.Branch == "":
-		return "-"
-	default:
-		return wt.Branch
-	}
-}
-
-func formatDirtyStatus(ws core.WorktreeStatus) string {
-	if ws.Stale || ws.Bare {
-		return "-"
-	}
-	if ws.Err != nil {
-		return "error"
-	}
-
-	var parts []string
-	if ws.Staged > 0 {
-		parts = append(parts, fmt.Sprintf("+%d", ws.Staged))
-	}
-	if ws.Unstaged > 0 {
-		parts = append(parts, fmt.Sprintf("~%d", ws.Unstaged))
-	}
-	if ws.Untracked > 0 {
-		parts = append(parts, fmt.Sprintf("?%d", ws.Untracked))
-	}
-	if len(parts) == 0 {
-		return "clean"
-	}
-	return strings.Join(parts, " ")
-}
-
-func formatUpstream(ws core.WorktreeStatus) string {
-	if ws.Stale || ws.Bare || ws.Err != nil {
-		return "-"
-	}
-	if !ws.HasUpstream {
-		return "no upstream"
-	}
-	if ws.Ahead == 0 && ws.Behind == 0 {
-		return "up to date"
-	}
-
-	var parts []string
-	if ws.Ahead > 0 {
-		parts = append(parts, fmt.Sprintf("↑%d", ws.Ahead))
-	}
-	if ws.Behind > 0 {
-		parts = append(parts, fmt.Sprintf("↓%d", ws.Behind))
-	}
-	return strings.Join(parts, " ")
-}
-
-func formatLastCommit(ws core.WorktreeStatus, now time.Time) string {
-	if ws.LastCommit == nil {
-		return "-"
-	}
-	age := formatRelativeAge(now, ws.LastCommit.Time)
-	if ws.LastCommit.Subject == "" {
-		return age
-	}
-	return age + " " + ws.LastCommit.Subject
-}
-
-func formatRelativeAge(now, t time.Time) string {
-	d := now.Sub(t)
-	switch {
-	case d < time.Minute:
-		return "just now"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm ago", int(d/time.Minute))
-	case d < 24*time.Hour:
-		return fmt.Sprintf("%dh ago", int(d/time.Hour))
-	case d < 30*24*time.Hour:
-		return fmt.Sprintf("%dd ago", int(d/(24*time.Hour)))
-	case d < 365*24*time.Hour:
-		return fmt.Sprintf("%dmo ago", int(d/(30*24*time.Hour)))
-	default:
-		return fmt.Sprintf("%dy ago", int(d/(365*24*time.Hour)))
-	}
-}
-
-func formatFlags(wt core.Worktree) string {
-	var flags []string
-	if wt.Main {
-		flags = append(flags, "main")
-	}
-	if wt.Locked {
-		flags = append(flags, "locked")
-	}
-	if wt.Stale {
-		flags = append(flags, "stale")
-	}
-	return strings.Join(flags, ",")
 }

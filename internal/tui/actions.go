@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-wt/internal/format"
 )
 
 type newDialogFocus int
@@ -469,7 +470,7 @@ func (m Model) handleRemoveInspected(msg removeInspectedMsg) (tea.Model, tea.Cmd
 	if !m.removeDlg.force && msg.info.Dirty() {
 		m.mode = modeList
 		m.removeDlg = nil
-		counts := formatDirtySummary(msg.info.Staged, msg.info.Unstaged, msg.info.Untracked)
+		counts := format.DirtyCounts(msg.info.Staged, msg.info.Unstaged, msg.info.Untracked)
 		m.setNotice(fmt.Sprintf("worktree has uncommitted or untracked changes (%s) — use D to force remove", counts), true)
 		return m, nil
 	}
@@ -545,7 +546,7 @@ func (m Model) handleWorktreeRemoved(msg worktreeRemovedMsg) (tea.Model, tea.Cmd
 		return m, m.startRefresh()
 	}
 
-	label := formatBranch(msg.result.Worktree)
+	label := format.Branch(msg.result.Worktree)
 	if msg.result.BranchDeleted {
 		m.setNotice(fmt.Sprintf("Removed worktree %s and deleted branch", label), false)
 	} else {
@@ -559,23 +560,6 @@ func formatLockedRefusal(reason string) string {
 		return fmt.Sprintf("locked, unlock first (%s)", strings.TrimSpace(reason))
 	}
 	return "locked, unlock first"
-}
-
-func formatDirtySummary(staged, unstaged, untracked int) string {
-	var parts []string
-	if staged > 0 {
-		parts = append(parts, fmt.Sprintf("+%d", staged))
-	}
-	if unstaged > 0 {
-		parts = append(parts, fmt.Sprintf("~%d", unstaged))
-	}
-	if untracked > 0 {
-		parts = append(parts, fmt.Sprintf("?%d", untracked))
-	}
-	if len(parts) == 0 {
-		return "clean"
-	}
-	return strings.Join(parts, " ")
 }
 
 func inspectRemoveCmd(ctx context.Context, source DataSource, wt core.Worktree, gen uint64) tea.Cmd {

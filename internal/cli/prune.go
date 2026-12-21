@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-wt/internal/format"
 )
 
 func runPrune(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
@@ -62,7 +63,7 @@ func writeStaleWorktrees(w io.Writer, stale []core.Worktree) error {
 	var buf bytes.Buffer
 	tw := tabwriter.NewWriter(&buf, 0, 0, 2, ' ', 0)
 	for _, wt := range stale {
-		if _, err := fmt.Fprintf(tw, "%s\t%s\n", formatBranch(wt), wt.Path); err != nil {
+		if _, err := fmt.Fprintf(tw, "%s\t%s\n", format.Branch(wt), wt.Path); err != nil {
 			return err
 		}
 	}

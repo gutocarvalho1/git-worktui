@@ -9,6 +9,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-wt/internal/format"
 )
 
 const (
@@ -171,11 +172,11 @@ func (m Model) renderList() string {
 		for i, r := range rows {
 			cells[i] = rowCells{
 				row:       r,
-				branch:    sanitizeCell(formatBranch(r.status.Worktree)),
+				branch:    sanitizeCell(format.Branch(r.status.Worktree)),
 				path:      sanitizeCell(r.status.Path),
 				status:    sanitizeCell(formatDirtyStatus(r)),
 				upstream:  sanitizeCell(formatUpstream(r)),
-				flags:     sanitizeCell(formatFlags(r.status.Worktree)),
+				flags:     sanitizeCell(format.Flags(r.status.Worktree)),
 				commitAge: sanitizeCell(formatCommitAge(r, now)),
 				commit:    sanitizeCell(formatLastCommit(r, now)),
 			}
@@ -184,7 +185,7 @@ func (m Model) renderList() string {
 		layout := computeTableLayout(cells, width)
 		lines = append(lines, capLineWidth(renderHeaderRow(layout, th), width))
 
-		start, end := m.visibleRowRange(len(cells), len(lines)+2)
+		start, end := m.visibleRowRange(len(cells))
 		for i := start; i < end; i++ {
 			rowLine := renderDataRow(cells[i], i == m.cursor, layout, th)
 			lines = append(lines, capLineWidth(rowLine, width))
@@ -195,14 +196,14 @@ func (m Model) renderList() string {
 	return strings.Join(lines, "\n")
 }
 
-func (m Model) visibleRowRange(total, fixedLines int) (int, int) {
+func (m Model) visibleRowRange(total int) (int, int) {
 	if total == 0 {
 		return 0, 0
 	}
 	if m.height <= 0 {
 		return 0, total
 	}
-	maxRows := max(1, m.height-fixedLines)
+	maxRows := m.visibleRowCapacity()
 	if total <= maxRows {
 		return 0, total
 	}
@@ -653,19 +654,6 @@ func padRight(s string, targetW int) string {
 	return s + strings.Repeat(" ", targetW-w)
 }
 
-func formatBranch(wt core.Worktree) string {
-	switch {
-	case wt.Detached:
-		return "(detached)"
-	case wt.Bare:
-		return "(bare)"
-	case wt.Branch == "":
-		return "-"
-	default:
-		return wt.Branch
-	}
-}
-
 func formatDirtyStatus(r worktreeRow) string {
 	ws := r.status
 	if ws.Stale || ws.Bare {
@@ -674,24 +662,7 @@ func formatDirtyStatus(r worktreeRow) string {
 	if !r.statusLoaded {
 		return "…"
 	}
-	if ws.Err != nil {
-		return "error"
-	}
-
-	var parts []string
-	if ws.Staged > 0 {
-		parts = append(parts, fmt.Sprintf("+%d", ws.Staged))
-	}
-	if ws.Unstaged > 0 {
-		parts = append(parts, fmt.Sprintf("~%d", ws.Unstaged))
-	}
-	if ws.Untracked > 0 {
-		parts = append(parts, fmt.Sprintf("?%d", ws.Untracked))
-	}
-	if len(parts) == 0 {
-		return "clean"
-	}
-	return strings.Join(parts, " ")
+	return format.DirtyStatus(ws)
 }
 
 func formatUpstream(r worktreeRow) string {
@@ -702,24 +673,7 @@ func formatUpstream(r worktreeRow) string {
 	if !r.statusLoaded {
 		return "…"
 	}
-	if ws.Err != nil {
-		return "-"
-	}
-	if !ws.HasUpstream {
-		return "no upstream"
-	}
-	if ws.Ahead == 0 && ws.Behind == 0 {
-		return "up to date"
-	}
-
-	var parts []string
-	if ws.Ahead > 0 {
-		parts = append(parts, fmt.Sprintf("↑%d", ws.Ahead))
-	}
-	if ws.Behind > 0 {
-		parts = append(parts, fmt.Sprintf("↓%d", ws.Behind))
-	}
-	return strings.Join(parts, " ")
+	return format.Upstream(ws)
 }
 
 func formatCommitAge(r worktreeRow, now time.Time) string {
@@ -733,46 +687,16 @@ func formatCommitAge(r worktreeRow, now time.Time) string {
 	if ws.LastCommit == nil {
 		return "-"
 	}
-	return formatRelativeAge(now, ws.LastCommit.Time)
+	return format.RelativeAge(now, ws.LastCommit.Time)
 }
 
 func formatLastCommit(r worktreeRow, now time.Time) string {
-	age := formatCommitAge(r, now)
 	ws := r.status
-	if ws.Stale || ws.Bare || !r.statusLoaded || ws.LastCommit == nil || ws.LastCommit.Subject == "" {
-		return age
+	if ws.Stale || ws.Bare {
+		return "-"
 	}
-	return age + " " + ws.LastCommit.Subject
-}
-
-func formatRelativeAge(now, t time.Time) string {
-	d := now.Sub(t)
-	switch {
-	case d < time.Minute:
-		return "just now"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm ago", int(d/time.Minute))
-	case d < 24*time.Hour:
-		return fmt.Sprintf("%dh ago", int(d/time.Hour))
-	case d < 30*24*time.Hour:
-		return fmt.Sprintf("%dd ago", int(d/(24*time.Hour)))
-	case d < 365*24*time.Hour:
-		return fmt.Sprintf("%dmo ago", int(d/(30*24*time.Hour)))
-	default:
-		return fmt.Sprintf("%dy ago", int(d/(365*24*time.Hour)))
+	if !r.statusLoaded {
+		return "…"
 	}
-}
-
-func formatFlags(wt core.Worktree) string {
-	var flags []string
-	if wt.Main {
-		flags = append(flags, "main")
-	}
-	if wt.Locked {
-		flags = append(flags, "locked")
-	}
-	if wt.Stale {
-		flags = append(flags, "stale")
-	}
-	return strings.Join(flags, ",")
+	return format.LastCommit(ws, now)
 }
