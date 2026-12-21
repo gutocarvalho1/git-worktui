@@ -42,6 +42,8 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	switch rest[0] {
 	case "list":
 		return runList(ctx, rest[1:], wd, stdout, stderr)
+	case "new":
+		return runNew(ctx, rest[1:], wd, stdout, stderr)
 	case "help":
 		writeRootUsage(stdout)
 		return ExitOK
@@ -141,5 +143,6 @@ func writeRootUsage(w io.Writer) {
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  list    List worktrees for the current repository")
+	fmt.Fprintln(w, "  new     Create a new linked worktree and print its path")
 	fmt.Fprintln(w, "  help    Show this help message")
 }
