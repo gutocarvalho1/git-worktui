@@ -6,10 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"strings"
-	"text/tabwriter"
-
-	"github.com/gutocarvalho1/git-wt/internal/core"
 )
 
 const (
@@ -50,90 +46,6 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 		writeRootUsage(stderr)
 		return ExitUsage
 	}
-}
-
-func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("git-wt list", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: git wt list")
-	}
-
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return ExitOK
-		}
-		return ExitUsage
-	}
-
-	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "git-wt list: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
-		fs.Usage()
-		return ExitUsage
-	}
-
-	repo, err := core.DiscoverRepo(ctx, wd)
-	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
-		return ExitError
-	}
-
-	worktrees, err := repo.ListWorktrees(ctx)
-	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
-		return ExitError
-	}
-
-	if err := writeWorktreeTable(stdout, worktrees); err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
-		return ExitError
-	}
-
-	return ExitOK
-}
-
-func writeWorktreeTable(w io.Writer, worktrees []core.Worktree) error {
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	if _, err := fmt.Fprintln(tw, "BRANCH\tPATH\tFLAGS"); err != nil {
-		return err
-	}
-
-	for _, wt := range worktrees {
-		branch := wt.Branch
-		switch {
-		case wt.Detached:
-			branch = "(detached)"
-		case wt.Bare:
-			branch = "(bare)"
-		}
-
-		flags := formatFlags(wt)
-		if flags == "" {
-			if _, err := fmt.Fprintf(tw, "%s\t%s\n", branch, wt.Path); err != nil {
-				return err
-			}
-		} else {
-			if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\n", branch, wt.Path, flags); err != nil {
-				return err
-			}
-		}
-	}
-
-	return tw.Flush()
-}
-
-func formatFlags(wt core.Worktree) string {
-	var flags []string
-	if wt.Main {
-		flags = append(flags, "main")
-	}
-	if wt.Locked {
-		flags = append(flags, "locked")
-	}
-	if wt.Stale {
-		flags = append(flags, "prunable")
-	}
-	return strings.Join(flags, ",")
 }
 
 func writeRootUsage(w io.Writer) {
