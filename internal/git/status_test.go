@@ -89,13 +89,13 @@ func TestParseStatus_EntryTypesAndEdgeCases(t *testing.T) {
 			},
 		},
 		{
-			name: "upstream configured without branch.ab",
+			name: "gone upstream without branch.ab reports no upstream",
 			raw: "" +
 				"# branch.oid 3333333333333333333333333333333333333333\n" +
 				"# branch.head feat/gone\n" +
 				"# branch.upstream origin/feat/gone\n",
 			want: git.Status{
-				HasUpstream: true,
+				HasUpstream: false,
 				Ahead:       0,
 				Behind:      0,
 			},
@@ -274,6 +274,34 @@ func TestGetStatusAndLastCommit_RealRepo(t *testing.T) {
 		}
 		if time.Since(c.Time) > time.Minute || time.Since(c.Time) < -time.Minute {
 			t.Errorf("LastCommit().Time = %v, expected recent timestamp", c.Time)
+		}
+	})
+
+	t.Run("gone upstream after remote delete and fetch --prune reports no upstream", func(t *testing.T) {
+		tr := testrepo.New(t)
+		tr.AddBareRemote("origin")
+		tr.Git(tr.Root, "push", "-u", "origin", "main")
+
+		wtGone := tr.AddWorktree("wt-gone", "feat/gone")
+		tr.Git(wtGone, "push", "-u", "origin", "feat/gone")
+
+		before, err := git.GetStatus(ctx, wtGone)
+		if err != nil {
+			t.Fatalf("GetStatus(before prune): %v", err)
+		}
+		if !before.HasUpstream {
+			t.Fatalf("expected HasUpstream=true before remote delete, got %+v", before)
+		}
+
+		tr.Git(tr.Root, "push", "origin", "--delete", "feat/gone")
+		tr.Git(wtGone, "fetch", "--prune", "origin")
+
+		after, err := git.GetStatus(ctx, wtGone)
+		if err != nil {
+			t.Fatalf("GetStatus(after prune): %v", err)
+		}
+		if after.HasUpstream || after.Ahead != 0 || after.Behind != 0 {
+			t.Errorf("GetStatus(gone upstream) = %+v, want HasUpstream=false Ahead=0 Behind=0", after)
 		}
 	})
 

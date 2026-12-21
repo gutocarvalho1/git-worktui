@@ -14,8 +14,9 @@ func AddWorktreeTracking(ctx context.Context, dir, path, branch, remoteRef strin
 	return err
 }
 
-// AddWorktreeNewBranch creates a new local branch starting from base in a linked worktree at path.
+// AddWorktreeNewBranch creates a new local branch starting from base in a linked
+// worktree at path without configuring base as an upstream tracking branch.
 func AddWorktreeNewBranch(ctx context.Context, dir, path, branch, base string) error {
-	_, err := Run(ctx, dir, "worktree", "add", "-b", branch, "--", path, base)
+	_, err := Run(ctx, dir, "worktree", "add", "--no-track", "-b", branch, "--", path, base)
 	return err
 }

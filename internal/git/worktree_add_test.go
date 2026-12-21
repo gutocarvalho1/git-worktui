@@ -64,4 +64,21 @@ func TestAddWorktreeVariants_RealRepo(t *testing.T) {
 	if got := tr.Git(newPath, "rev-parse", "--abbrev-ref", "HEAD"); got != "feat/new" {
 		t.Errorf("new worktree branch = %q, want %q", got, "feat/new")
 	}
+
+	// 4. AddWorktreeNewBranch starting from a remote-tracking ref (origin/main)
+	// must NOT configure origin/main as the new branch's upstream.
+	newFromRemotePath := filepath.Join(tr.BaseDir, "wt-new-from-origin")
+	if err := git.AddWorktreeNewBranch(ctx, tr.Root, newFromRemotePath, "feat/from-origin", "origin/main"); err != nil {
+		t.Fatalf("AddWorktreeNewBranch(origin/main) failed: %v", err)
+	}
+	if got := tr.Git(newFromRemotePath, "rev-parse", "HEAD"); got != mainSHA {
+		t.Errorf("new-from-origin worktree HEAD = %s, want %s", got, mainSHA)
+	}
+	st, err := git.GetStatus(ctx, newFromRemotePath)
+	if err != nil {
+		t.Fatalf("GetStatus(new-from-origin) failed: %v", err)
+	}
+	if st.HasUpstream {
+		t.Errorf("new branch from origin/main unexpectedly has upstream: %+v", st)
+	}
 }

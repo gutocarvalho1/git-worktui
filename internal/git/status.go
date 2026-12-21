@@ -141,10 +141,9 @@ func parseXY(line string) (string, error) {
 }
 
 func parseStatusHeader(line string, status *Status) error {
-	switch {
-	case strings.HasPrefix(line, "# branch.upstream "):
-		status.HasUpstream = true
-	case strings.HasPrefix(line, "# branch.ab "):
+	// Only "# branch.ab" indicates an active (non-gone) upstream ref; git emits
+	// "# branch.upstream" without "# branch.ab" when the upstream was pruned.
+	if strings.HasPrefix(line, "# branch.ab ") {
 		rest := strings.TrimPrefix(line, "# branch.ab ")
 		fields := strings.Fields(rest)
 		if len(fields) != 2 || !strings.HasPrefix(fields[0], "+") || !strings.HasPrefix(fields[1], "-") {
