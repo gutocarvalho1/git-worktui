@@ -40,8 +40,12 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 		return runList(ctx, rest[1:], wd, stdout, stderr)
 	case "new":
 		return runNew(ctx, rest[1:], wd, stdout, stderr)
+	case "rm":
+		return runRm(ctx, rest[1:], wd, stdout, stderr)
 	case "path":
 		return runPath(ctx, rest[1:], wd, stdout, stderr)
+	case "prune":
+		return runPrune(ctx, rest[1:], wd, stdout, stderr)
 	case "shell-init":
 		return runShellInit(rest[1:], stdout, stderr)
 	case "help":
@@ -60,7 +64,9 @@ func writeRootUsage(w io.Writer) {
 	fmt.Fprintln(w, "Commands:")
 	fmt.Fprintln(w, "  list        List worktrees for the current repository")
 	fmt.Fprintln(w, "  new         Create a new linked worktree and print its path")
+	fmt.Fprintln(w, "  rm          Remove a linked worktree")
 	fmt.Fprintln(w, "  path        Print the path of the worktree for a branch")
+	fmt.Fprintln(w, "  prune       Clear git records of stale worktrees")
 	fmt.Fprintln(w, "  shell-init  Print a shell wrapper function (gwt)")
 	fmt.Fprintln(w, "  help        Show this help message")
 }
