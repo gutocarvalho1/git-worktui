@@ -33,15 +33,57 @@ brew install gutocarvalho1/tap/git-worktui
 
 Installed from the [`gutocarvalho1/homebrew-tap`](https://github.com/gutocarvalho1/homebrew-tap) cask.
 
-### GitHub Releases
+### Install script (Linux and macOS)
 
-Download a prebuilt archive for `linux`, `darwin`, or `windows` (`amd64` or `arm64`) from [GitHub Releases](https://github.com/gutocarvalho1/git-worktui/releases), extract the `git-worktui` (or `git-worktui.exe`) binary, and place it on your `PATH`.
+```sh
+curl -fsSL https://raw.githubusercontent.com/gutocarvalho1/git-worktui/main/install.sh | sh
+```
+
+Installs the latest release to `~/.local/bin` without `sudo`, after verifying its checksum. Run it again to update. To read it first:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/gutocarvalho1/git-worktui/main/install.sh
+less install.sh
+sh install.sh
+```
+
+Set `GIT_WORKTUI_INSTALL_DIR` to install somewhere else, or `GIT_WORKTUI_VERSION` to install a specific version.
+
+### Scoop (Windows)
+
+```powershell
+scoop bucket add gutocarvalho1 https://github.com/gutocarvalho1/scoop-bucket
+scoop install gutocarvalho1/git-worktui
+```
+
+### Debian, Ubuntu, and Fedora packages
+
+Download the `.deb` or `.rpm` for your architecture from [GitHub Releases](https://github.com/gutocarvalho1/git-worktui/releases/latest), then install it from the download directory:
+
+```sh
+sudo apt install ./git-worktui_*_linux_amd64.deb   # Debian, Ubuntu
+sudo dnf install ./git-worktui_*_linux_amd64.rpm   # Fedora
+```
+
+There is no package repository, so `apt upgrade` and `dnf upgrade` won't update it. Install the newer package to update.
+
+### mise
+
+```sh
+mise use -g github:gutocarvalho1/git-worktui
+```
+
+By default, mise waits 24 hours before offering a new release.
 
 ### Go
 
 ```sh
 go install github.com/gutocarvalho1/git-worktui/cmd/git-worktui@latest
 ```
+
+### Manual download
+
+Download a prebuilt archive for `linux`, `darwin`, or `windows` (`amd64` or `arm64`) from [GitHub Releases](https://github.com/gutocarvalho1/git-worktui/releases), extract the `git-worktui` (or `git-worktui.exe`) binary, and place it on your `PATH`.
 
 ## Usage
 
