@@ -268,6 +268,10 @@ git config worktui.editor "code --wait"
 
 Bug reports and discussions are welcome on GitHub Issues; external pull requests are not currently accepted. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Acknowledgements
+
+The TUI is built with [Bubble Tea](https://github.com/charmbracelet/bubbletea), [Bubbles](https://github.com/charmbracelet/bubbles), and [Lip Gloss](https://github.com/charmbracelet/lipgloss) by [Charm](https://charm.land). Drawing on the terminal while printing only the selection on `stdout` follows the example of [fzf](https://github.com/junegunn/fzf).
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Notices for the third-party software included in release binaries are in [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
