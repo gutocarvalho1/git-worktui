@@ -24,12 +24,17 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 	rootFlags.Usage = func() {
 		writeRootUsage(stderr)
 	}
+	showVersion := rootFlags.Bool("version", false, "print the version")
 
 	if err := rootFlags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return ExitOK
 		}
 		return ExitUsage
+	}
+
+	if *showVersion {
+		return writeVersion(stdout, stderr)
 	}
 
 	rest := rootFlags.Args()
@@ -50,6 +55,8 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 		return runPrune(ctx, rest[1:], wd, stdout, stderr)
 	case "shell-init":
 		return runShellInit(rest[1:], stdout, stderr)
+	case "version":
+		return runVersion(rest[1:], stdout, stderr)
 	case "help":
 		writeRootUsage(stdout)
 		return ExitOK
@@ -87,5 +94,6 @@ func writeRootUsage(w io.Writer) {
 	fmt.Fprintln(w, "  path        Print the path of the worktree for a branch")
 	fmt.Fprintln(w, "  prune       Clear git records of stale worktrees")
 	fmt.Fprintln(w, "  shell-init  Print a shell wrapper function (worktui)")
+	fmt.Fprintln(w, "  version     Print the version (also --version)")
 	fmt.Fprintln(w, "  help        Show this help message")
 }
