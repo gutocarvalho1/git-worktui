@@ -73,6 +73,8 @@ There is no package repository, so `apt upgrade` and `dnf upgrade` won't update 
 mise use -g github:gutocarvalho1/git-worktui
 ```
 
+By default, mise waits 24 hours before offering a new release.
+
 ### Go
 
 ```sh
