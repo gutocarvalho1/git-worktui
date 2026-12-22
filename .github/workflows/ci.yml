@@ -40,6 +40,27 @@ jobs:
         with:
           version: v2.16.0
 
+  install-script:
+    name: Install script (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      GIT_WORKTUI_INSTALL_DIR: ${{ github.workspace }}/bin
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: shellcheck install.sh
+
+      - name: Install the latest release
+        run: |
+          sh install.sh
+          PATH="$GIT_WORKTUI_INSTALL_DIR:$PATH" git worktui --version
+
   licenses:
     name: Third-party licenses
     runs-on: ubuntu-latest

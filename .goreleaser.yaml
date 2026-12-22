@@ -36,6 +36,30 @@ archives:
       - README.md
       - THIRD_PARTY_LICENSES
 
+nfpms:
+  - id: packages
+    ids:
+      - git-worktui
+    formats:
+      - deb
+      - rpm
+    file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    homepage: "https://github.com/gutocarvalho1/git-worktui"
+    description: "Small, fast TUI dashboard and CLI for Git worktrees"
+    maintainer: "Gustavo Carvalho <196716672+gutocarvalho1@users.noreply.github.com>"
+    license: MIT
+    section: vcs
+    bindir: /usr/bin
+    dependencies:
+      - git
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/git-worktui/LICENSE
+      - src: README.md
+        dst: /usr/share/doc/git-worktui/README.md
+      - src: THIRD_PARTY_LICENSES
+        dst: /usr/share/doc/git-worktui/THIRD_PARTY_LICENSES
+
 checksum:
   name_template: "checksums.txt"
 
@@ -68,3 +92,20 @@ homebrew_casks:
           on_macos do
             run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-worktui"]
           end
+
+scoops:
+  - name: git-worktui
+    ids:
+      - default
+    directory: bucket
+    homepage: "https://github.com/gutocarvalho1/git-worktui"
+    description: "Small, fast TUI dashboard and CLI for Git worktrees"
+    license: MIT
+    repository:
+      owner: gutocarvalho1
+      name: scoop-bucket
+      # The same token has write access to both homebrew-tap and scoop-bucket.
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
