@@ -10,8 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// ErrNoTTY is returned when git wt is invoked without an interactive terminal.
-var ErrNoTTY = errors.New("no interactive terminal available (try 'git wt list')")
+// ErrNoTTY is returned when git worktui is invoked without an interactive terminal.
+var ErrNoTTY = errors.New("no interactive terminal available (try 'git worktui list')")
 
 // Run starts the interactive TUI on the controlling terminal (never on stdout).
 // If the user selects a worktree via go-to (Enter), Run writes only that

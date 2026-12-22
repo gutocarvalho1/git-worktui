@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/cli"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/cli"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestRunPath_Found(t *testing.T) {
@@ -113,7 +113,7 @@ func TestRunPath_UsageAndHelp(t *testing.T) {
 			if stdout.Len() != 0 {
 				t.Errorf("Run(%v) expected empty stdout, got %q", tc.args, stdout.String())
 			}
-			if !strings.Contains(stderr.String(), "Usage: git wt path <branch>") {
+			if !strings.Contains(stderr.String(), "Usage: git worktui path <branch>") {
 				t.Errorf("Run(%v) stderr = %q, want path usage message", tc.args, stderr.String())
 			}
 		})

@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestConfigGetAndConfigGetPath(t *testing.T) {
@@ -15,31 +15,31 @@ func TestConfigGetAndConfigGetPath(t *testing.T) {
 	tr := testrepo.New(t)
 
 	// Unset key returns ok=false with nil error.
-	if val, ok, err := git.ConfigGet(ctx, tr.Root, "wt.base"); err != nil || ok || val != "" {
+	if val, ok, err := git.ConfigGet(ctx, tr.Root, "worktui.base"); err != nil || ok || val != "" {
 		t.Fatalf("ConfigGet unset = (%q, %v, %v), want (\"\", false, nil)", val, ok, err)
 	}
-	if val, ok, err := git.ConfigGetPath(ctx, tr.Root, "wt.dir"); err != nil || ok || val != "" {
+	if val, ok, err := git.ConfigGetPath(ctx, tr.Root, "worktui.dir"); err != nil || ok || val != "" {
 		t.Fatalf("ConfigGetPath unset = (%q, %v, %v), want (\"\", false, nil)", val, ok, err)
 	}
 
-	// Set wt.base and read it back.
-	tr.Git(tr.Root, "config", "wt.base", "develop")
-	val, ok, err := git.ConfigGet(ctx, tr.Root, "wt.base")
+	// Set worktui.base and read it back.
+	tr.Git(tr.Root, "config", "worktui.base", "develop")
+	val, ok, err := git.ConfigGet(ctx, tr.Root, "worktui.base")
 	if err != nil || !ok || val != "develop" {
-		t.Fatalf("ConfigGet wt.base = (%q, %v, %v), want (\"develop\", true, nil)", val, ok, err)
+		t.Fatalf("ConfigGet worktui.base = (%q, %v, %v), want (\"develop\", true, nil)", val, ok, err)
 	}
 
-	// Relative wt.dir remains relative and normalized.
-	tr.Git(tr.Root, "config", "wt.dir", "../custom-wts")
-	relDir, ok, err := git.ConfigGetPath(ctx, tr.Root, "wt.dir")
+	// Relative worktui.dir remains relative and normalized.
+	tr.Git(tr.Root, "config", "worktui.dir", "../custom-wts")
+	relDir, ok, err := git.ConfigGetPath(ctx, tr.Root, "worktui.dir")
 	if err != nil || !ok || relDir != filepath.Clean(filepath.FromSlash("../custom-wts")) {
 		t.Fatalf("ConfigGetPath relative = (%q, %v, %v), want (%q, true, nil)", relDir, ok, err, filepath.Clean(filepath.FromSlash("../custom-wts")))
 	}
 
-	// Absolute wt.dir is preserved and cleaned.
+	// Absolute worktui.dir is preserved and cleaned.
 	absTarget := filepath.Join(tr.BaseDir, "abs-wts")
-	tr.Git(tr.Root, "config", "wt.dir", absTarget)
-	gotAbs, ok, err := git.ConfigGetPath(ctx, tr.Root, "wt.dir")
+	tr.Git(tr.Root, "config", "worktui.dir", absTarget)
+	gotAbs, ok, err := git.ConfigGetPath(ctx, tr.Root, "worktui.dir")
 	if err != nil || !ok || gotAbs != absTarget {
 		t.Fatalf("ConfigGetPath absolute = (%q, %v, %v), want (%q, true, nil)", gotAbs, ok, err, absTarget)
 	}

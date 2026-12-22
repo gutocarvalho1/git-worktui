@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/tui"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/tui"
 )
 
 const (
@@ -17,9 +17,9 @@ const (
 	ExitUsage = 2
 )
 
-// Run dispatches a git-wt CLI invocation and returns its process exit code.
+// Run dispatches a git-worktui CLI invocation and returns its process exit code.
 func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
-	rootFlags := flag.NewFlagSet("git-wt", flag.ContinueOnError)
+	rootFlags := flag.NewFlagSet("git-worktui", flag.ContinueOnError)
 	rootFlags.SetOutput(stderr)
 	rootFlags.Usage = func() {
 		writeRootUsage(stderr)
@@ -54,7 +54,7 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 		writeRootUsage(stdout)
 		return ExitOK
 	default:
-		fmt.Fprintf(stderr, "git-wt: unknown command %q\n\n", rest[0])
+		fmt.Fprintf(stderr, "git-worktui: unknown command %q\n\n", rest[0])
 		writeRootUsage(stderr)
 		return ExitUsage
 	}
@@ -63,12 +63,12 @@ func Run(ctx context.Context, args []string, wd string, stdout, stderr io.Writer
 func runTUI(ctx context.Context, wd string, stdout, stderr io.Writer) int {
 	repo, err := core.DiscoverRepo(ctx, wd)
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
 	if err := tui.Run(ctx, repo, stdout); err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
@@ -76,7 +76,7 @@ func runTUI(ctx context.Context, wd string, stdout, stderr io.Writer) int {
 }
 
 func writeRootUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: git wt [command]")
+	fmt.Fprintln(w, "Usage: git worktui [command]")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Run with no arguments to open the interactive TUI.")
 	fmt.Fprintln(w, "")
@@ -86,6 +86,6 @@ func writeRootUsage(w io.Writer) {
 	fmt.Fprintln(w, "  rm          Remove a linked worktree")
 	fmt.Fprintln(w, "  path        Print the path of the worktree for a branch")
 	fmt.Fprintln(w, "  prune       Clear git records of stale worktrees")
-	fmt.Fprintln(w, "  shell-init  Print a shell wrapper function (gwt)")
+	fmt.Fprintln(w, "  shell-init  Print a shell wrapper function (worktui)")
 	fmt.Fprintln(w, "  help        Show this help message")
 }

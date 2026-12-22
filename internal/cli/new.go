@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
 )
 
 type newArgs struct {
@@ -23,7 +23,7 @@ func runNew(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 		return ExitOK
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt new: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui new: %v\n", err)
 		writeNewUsage(stderr)
 		return ExitUsage
 	}
@@ -39,7 +39,7 @@ func runNew(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 
 	repo, err := core.DiscoverRepo(ctx, wd)
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
@@ -49,12 +49,12 @@ func runNew(ctx context.Context, args []string, wd string, stdout, stderr io.Wri
 		Path:   targetPath,
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
 	if _, err := fmt.Fprintln(stdout, createdPath); err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 	return ExitOK
@@ -132,5 +132,5 @@ func parseNewArgs(args []string) (newArgs, bool, error) {
 }
 
 func writeNewUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: git wt new <branch> [--base <ref>] [--path <dir>]")
+	fmt.Fprintln(w, "Usage: git worktui new <branch> [--base <ref>] [--path <dir>]")
 }

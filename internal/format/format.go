@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
 )
 
 // Branch formats a worktree's branch label for display.

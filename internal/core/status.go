@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
 
 const maxStatusWorkers = 8

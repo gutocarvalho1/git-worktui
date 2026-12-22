@@ -11,8 +11,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/tui"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/tui"
 )
 
 // drainCmd executes cmd and recursively processes any follow-up messages
@@ -263,7 +263,7 @@ func TestModel_NewWorktree_InlineErrorsAndCheckedOutGoToOffer(t *testing.T) {
 		}
 		m, cmd = updateModel(t, m, keyCode(tea.KeyEnter))
 		m = drainCmd(t, m, cmd)
-		if !strings.Contains(m.View().Content, "wt.base") {
+		if !strings.Contains(m.View().Content, "worktui.base") {
 			t.Errorf("expected ErrNoBaseBranch inline inside dialog:\n%s", m.View().Content)
 		}
 	})
@@ -1038,7 +1038,7 @@ func TestModel_EditorAction(t *testing.T) {
 		m = drainCmd(t, m, cmd)
 
 		view := m.View().Content
-		if !strings.Contains(view, "wt.editor") {
+		if !strings.Contains(view, "worktui.editor") {
 			t.Errorf("expected ErrNoEditor inline message:\n%s", view)
 		}
 	})

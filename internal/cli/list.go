@@ -12,8 +12,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/format"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/format"
 )
 
 type jsonCommit struct {
@@ -38,11 +38,11 @@ type jsonWorktree struct {
 }
 
 func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("git-wt list", flag.ContinueOnError)
+	fs := flag.NewFlagSet("git-worktui list", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	jsonOut := fs.Bool("json", false, "output worktree statuses as JSON")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: git wt list [--json]")
+		fmt.Fprintln(stderr, "Usage: git worktui list [--json]")
 	}
 
 	if err := fs.Parse(args); err != nil {
@@ -53,20 +53,20 @@ func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 	}
 
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "git-wt list: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		fmt.Fprintf(stderr, "git-worktui list: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
 		fs.Usage()
 		return ExitUsage
 	}
 
 	repo, err := core.DiscoverRepo(ctx, wd)
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
 	statuses, err := repo.ListWorktreeStatuses(ctx)
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
@@ -74,7 +74,7 @@ func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 	for _, ws := range statuses {
 		if ws.Err != nil {
 			hasStatusErr = true
-			fmt.Fprintf(stderr, "git-wt: %s: %v\n", ws.Path, ws.Err)
+			fmt.Fprintf(stderr, "git-worktui: %s: %v\n", ws.Path, ws.Err)
 		}
 	}
 
@@ -83,14 +83,14 @@ func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 			return ExitError
 		}
 		if err := writeWorktreeJSON(stdout, statuses); err != nil {
-			fmt.Fprintf(stderr, "git-wt: %v\n", err)
+			fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 			return ExitError
 		}
 		return ExitOK
 	}
 
 	if err := writeWorktreeTable(stdout, statuses, time.Now()); err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 

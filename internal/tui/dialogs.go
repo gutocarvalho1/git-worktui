@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/gutocarvalho1/git-wt/internal/format"
+	"github.com/gutocarvalho1/git-worktui/internal/format"
 )
 
 const maxVisibleSuggestions = 8

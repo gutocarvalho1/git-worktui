@@ -1,15 +1,15 @@
 version: 2
 
-project_name: git-wt
+project_name: git-worktui
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: git-wt
-    main: ./cmd/git-wt
-    binary: git-wt
+  - id: git-worktui
+    main: ./cmd/git-worktui
+    binary: git-worktui
     env:
       - CGO_ENABLED=0
     goos:
@@ -44,12 +44,12 @@ changelog:
       - "^ci(\\([^)]+\\))?:"
 
 homebrew_casks:
-  - name: git-wt
+  - name: git-worktui
     ids:
       - default
     binaries:
-      - git-wt
-    homepage: "https://github.com/gutocarvalho1/git-wt"
+      - git-worktui
+    homepage: "https://github.com/gutocarvalho1/git-worktui"
     description: "Small, fast TUI dashboard and CLI for Git worktrees"
     repository:
       owner: gutocarvalho1
@@ -62,5 +62,5 @@ homebrew_casks:
       post:
         install_steps: |
           on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-wt"]
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-worktui"]
           end

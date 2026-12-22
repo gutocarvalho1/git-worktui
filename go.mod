@@ -1,4 +1,4 @@
-module github.com/gutocarvalho1/git-wt
+module github.com/gutocarvalho1/git-worktui
 
 go 1.27.5
 

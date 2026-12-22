@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestAddWorktreeVariants_RealRepo(t *testing.T) {

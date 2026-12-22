@@ -11,8 +11,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/tui"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/tui"
 )
 
 func keyRune(r rune) tea.KeyPressMsg { return tea.KeyPressMsg{Code: r, Text: string(r)} }
@@ -966,8 +966,8 @@ func TestRun_NoInteractiveTerminalReturnsErrNoTTY(t *testing.T) {
 	if !errors.Is(err, tui.ErrNoTTY) {
 		t.Fatalf("tui.Run() error = %v, want errors.Is(_, tui.ErrNoTTY)", err)
 	}
-	if !strings.Contains(err.Error(), "git wt list") {
-		t.Errorf("ErrNoTTY message = %q, want mention of 'git wt list'", err.Error())
+	if !strings.Contains(err.Error(), "git worktui list") {
+		t.Errorf("ErrNoTTY message = %q, want mention of 'git worktui list'", err.Error())
 	}
 	if stdout.Len() != 0 {
 		t.Errorf("expected empty stdout on non-TTY error, got %q", stdout.String())

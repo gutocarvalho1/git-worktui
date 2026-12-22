@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestBranchSlug(t *testing.T) {
@@ -55,8 +55,8 @@ func TestWorktreeHome(t *testing.T) {
 		}
 	}
 
-	// Relative wt.dir resolves relative to the main worktree even when called from a linked worktree.
-	tr.Git(tr.Root, "config", "wt.dir", "../custom.worktrees")
+	// Relative worktui.dir resolves relative to the main worktree even when called from a linked worktree.
+	tr.Git(tr.Root, "config", "worktui.dir", "../custom.worktrees")
 	wantRel := filepath.Clean(filepath.Join(tr.Root, "../custom.worktrees"))
 	for _, dir := range []string{tr.Root, linked} {
 		repo, err := core.DiscoverRepo(ctx, dir)
@@ -65,17 +65,17 @@ func TestWorktreeHome(t *testing.T) {
 		}
 		got, err := repo.WorktreeHome(ctx)
 		if err != nil {
-			t.Fatalf("WorktreeHome(%s) with relative wt.dir: %v", dir, err)
+			t.Fatalf("WorktreeHome(%s) with relative worktui.dir: %v", dir, err)
 		}
 		if got != wantRel {
 			t.Errorf("WorktreeHome(%s) relative = %q, want %q", dir, got, wantRel)
 		}
 	}
 
-	// Absolute wt.dir is cleaned and returned directly.
+	// Absolute worktui.dir is cleaned and returned directly.
 	rawAbs := filepath.Join(tr.BaseDir, "nested", "..", "abs-wts")
 	wantAbs := filepath.Join(tr.BaseDir, "abs-wts")
-	tr.Git(tr.Root, "config", "wt.dir", rawAbs)
+	tr.Git(tr.Root, "config", "worktui.dir", rawAbs)
 	repo, err := core.DiscoverRepo(ctx, linked)
 	if err != nil {
 		t.Fatalf("DiscoverRepo(linked): %v", err)
@@ -88,28 +88,28 @@ func TestWorktreeHome(t *testing.T) {
 		t.Errorf("WorktreeHome absolute = %q, want %q", gotAbs, wantAbs)
 	}
 
-	// Empty wt.dir falls back to the default worktree home.
-	tr.Git(tr.Root, "config", "wt.dir", "")
+	// Empty worktui.dir falls back to the default worktree home.
+	tr.Git(tr.Root, "config", "worktui.dir", "")
 	gotFallback, err := repo.WorktreeHome(ctx)
 	if err != nil {
-		t.Fatalf("WorktreeHome empty wt.dir: %v", err)
+		t.Fatalf("WorktreeHome empty worktui.dir: %v", err)
 	}
 	if gotFallback != defaultHome {
-		t.Errorf("WorktreeHome empty wt.dir = %q, want %q", gotFallback, defaultHome)
+		t.Errorf("WorktreeHome empty worktui.dir = %q, want %q", gotFallback, defaultHome)
 	}
 }
 
 func TestResolveBaseBranch_PriorityAndFallback(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("explicit base beats wt.base, origin/HEAD, main, master", func(t *testing.T) {
+	t.Run("explicit base beats worktui.base, origin/HEAD, main, master", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.Git(tr.Root, "branch", "master")
 		tr.Git(tr.Root, "branch", "develop")
 		tr.AddBareRemote("origin")
 		tr.Git(tr.Root, "push", "origin", "main")
 		tr.SetRemoteHead("origin", "main")
-		tr.Git(tr.Root, "config", "wt.base", "develop")
+		tr.Git(tr.Root, "config", "worktui.base", "develop")
 
 		repo, err := core.DiscoverRepo(ctx, tr.Root)
 		if err != nil {
@@ -124,14 +124,14 @@ func TestResolveBaseBranch_PriorityAndFallback(t *testing.T) {
 		}
 	})
 
-	t.Run("wt.base beats origin/HEAD, main, master", func(t *testing.T) {
+	t.Run("worktui.base beats origin/HEAD, main, master", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.Git(tr.Root, "branch", "master")
 		tr.Git(tr.Root, "branch", "develop")
 		tr.AddBareRemote("origin")
 		tr.Git(tr.Root, "push", "origin", "main")
 		tr.SetRemoteHead("origin", "main")
-		tr.Git(tr.Root, "config", "wt.base", "develop")
+		tr.Git(tr.Root, "config", "worktui.base", "develop")
 
 		repo, err := core.DiscoverRepo(ctx, tr.Root)
 		if err != nil {
@@ -219,7 +219,7 @@ func TestResolveBaseBranch_PriorityAndFallback(t *testing.T) {
 		}
 	})
 
-	t.Run("returns clear error mentioning wt.base when no base exists", func(t *testing.T) {
+	t.Run("returns clear error mentioning worktui.base when no base exists", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.Git(tr.Root, "branch", "-m", "main", "trunk")
 
@@ -234,8 +234,8 @@ func TestResolveBaseBranch_PriorityAndFallback(t *testing.T) {
 		if !errors.Is(err, core.ErrNoBaseBranch) {
 			t.Errorf("error = %v, want errors.Is(err, core.ErrNoBaseBranch)", err)
 		}
-		if !strings.Contains(err.Error(), "wt.base") {
-			t.Errorf("error %q should tell the user to set wt.base", err.Error())
+		if !strings.Contains(err.Error(), "worktui.base") {
+			t.Errorf("error %q should tell the user to set worktui.base", err.Error())
 		}
 	})
 }
@@ -342,26 +342,26 @@ func TestCreateWorktree_NewBranchAndOverrides(t *testing.T) {
 		}
 	})
 
-	t.Run("wt.dir override and --path override", func(t *testing.T) {
+	t.Run("worktui.dir override and --path override", func(t *testing.T) {
 		tr := testrepo.New(t)
-		tr.Git(tr.Root, "config", "wt.dir", "../custom-home")
+		tr.Git(tr.Root, "config", "worktui.dir", "../custom-home")
 
 		repo, err := core.DiscoverRepo(ctx, tr.Root)
 		if err != nil {
 			t.Fatalf("DiscoverRepo: %v", err)
 		}
 
-		// Uses wt.dir by default.
+		// Uses worktui.dir by default.
 		wt1, err := repo.CreateWorktree(ctx, core.CreateOptions{Branch: "feat/home"})
 		if err != nil {
-			t.Fatalf("CreateWorktree(wt.dir): %v", err)
+			t.Fatalf("CreateWorktree(worktui.dir): %v", err)
 		}
 		want1 := filepath.Clean(filepath.Join(tr.Root, "../custom-home", "feat-home"))
 		if wt1 != want1 {
 			t.Errorf("wt1 = %q, want %q", wt1, want1)
 		}
 
-		// Explicit Path overrides wt.dir.
+		// Explicit Path overrides worktui.dir.
 		explicitPath := filepath.Join(tr.BaseDir, "somewhere-else", "my-wt")
 		wt2, err := repo.CreateWorktree(ctx, core.CreateOptions{
 			Branch: "feat/custom-path",
@@ -406,7 +406,7 @@ func TestCreateWorktree_NewBranchAndOverrides(t *testing.T) {
 		}
 	})
 
-	t.Run("symlinked wt.dir returns canonical path matching ListWorktrees", func(t *testing.T) {
+	t.Run("symlinked worktui.dir returns canonical path matching ListWorktrees", func(t *testing.T) {
 		tr := testrepo.New(t)
 		realHome := filepath.Join(tr.BaseDir, "real-worktree-home")
 		if err := os.MkdirAll(realHome, 0o755); err != nil {
@@ -416,7 +416,7 @@ func TestCreateWorktree_NewBranchAndOverrides(t *testing.T) {
 		if err := os.Symlink(realHome, linkHome); err != nil {
 			t.Skipf("symlinks unavailable: %v", err)
 		}
-		tr.Git(tr.Root, "config", "wt.dir", linkHome)
+		tr.Git(tr.Root, "config", "worktui.dir", linkHome)
 
 		repo, err := core.DiscoverRepo(ctx, tr.Root)
 		if err != nil {

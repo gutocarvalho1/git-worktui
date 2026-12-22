@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/cli"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/cli"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestRunNew_FlagPositionsAndStdoutContract(t *testing.T) {
@@ -89,7 +89,7 @@ func TestRunNew_FlagPositionsAndStdoutContract(t *testing.T) {
 }
 
 func TestRunNew_BranchCasesAndOverrides(t *testing.T) {
-	t.Run("existing local branch, unique remote branch, ambiguous remote branch, and wt.dir override", func(t *testing.T) {
+	t.Run("existing local branch, unique remote branch, ambiguous remote branch, and worktui.dir override", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.AddBareRemote("origin")
 		tr.AddBareRemote("upstream")
@@ -107,8 +107,8 @@ func TestRunNew_BranchCasesAndOverrides(t *testing.T) {
 		// Ambiguous branch on two remotes.
 		ambigSHA := tr.PushRemoteOnlyBranch("feat/ambig", "origin", "upstream")
 
-		// Configure wt.dir override (relative to main worktree).
-		tr.Git(tr.Root, "config", "wt.dir", "../custom-wt-home")
+		// Configure worktui.dir override (relative to main worktree).
+		tr.Git(tr.Root, "config", "worktui.dir", "../custom-wt-home")
 		wantHome := filepath.Clean(filepath.Join(tr.Root, "../custom-wt-home"))
 
 		// 1. Existing local branch.
@@ -203,7 +203,7 @@ func TestRunNew_BranchCasesAndOverrides(t *testing.T) {
 		}
 	})
 
-	t.Run("no base branch exits 1 and tells user to set wt.base", func(t *testing.T) {
+	t.Run("no base branch exits 1 and tells user to set worktui.base", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.Git(tr.Root, "branch", "-m", "main", "trunk")
 
@@ -215,8 +215,8 @@ func TestRunNew_BranchCasesAndOverrides(t *testing.T) {
 		if stdout.Len() != 0 {
 			t.Errorf("expected empty stdout, got %q", stdout.String())
 		}
-		if !strings.Contains(stderr.String(), "wt.base") {
-			t.Errorf("stderr = %q, want message mentioning wt.base", stderr.String())
+		if !strings.Contains(stderr.String(), "worktui.base") {
+			t.Errorf("stderr = %q, want message mentioning worktui.base", stderr.String())
 		}
 	})
 

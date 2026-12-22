@@ -10,8 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/format"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/format"
 )
 
 // DefaultRefreshInterval is the periodic idle refresh interval.
@@ -108,7 +108,7 @@ type statusStreamDoneMsg struct {
 
 type refreshTickMsg time.Time
 
-// Model implements the Bubble Tea v2 model for the git-wt worktree dashboard.
+// Model implements the Bubble Tea v2 model for the git-worktui worktree dashboard.
 type Model struct {
 	ctx             context.Context
 	source          DataSource
