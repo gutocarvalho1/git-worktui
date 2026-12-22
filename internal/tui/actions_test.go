@@ -207,7 +207,7 @@ func TestModel_NewWorktree_BaseBranchPicker(t *testing.T) {
 
 	// Now back in branch input; press enter to create.
 	m, cmd = updateModel(t, m, keyCode(tea.KeyEnter))
-	m = drainCmd(t, m, cmd)
+	drainCmd(t, m, cmd)
 
 	if gotOpts.Branch != "feat/on-dev" {
 		t.Errorf("CreateOptions.Branch = %q, want %q", gotOpts.Branch, "feat/on-dev")
@@ -345,7 +345,7 @@ func TestModel_NewWorktree_InlineErrorsAndCheckedOutGoToOffer(t *testing.T) {
 			t.Fatal("typing 'g' after editing away checked-out offer must not quit")
 		}
 		m, cmd = updateModel(t, m, keyCode(tea.KeyEnter))
-		m = drainCmd(t, m, cmd)
+		drainCmd(t, m, cmd)
 
 		if createdBranch != "feat/autg" {
 			t.Errorf("createdBranch = %q, want %q", createdBranch, "feat/autg")
@@ -678,7 +678,7 @@ func TestModel_Remove_CleanConfirmToggleDeleteBranchAndBranchDeleteError(t *test
 		}
 
 		m, cmd = updateModel(t, m, keyCode(tea.KeyEnter))
-		m = drainCmd(t, m, cmd)
+		drainCmd(t, m, cmd)
 		if removeCalls != 1 {
 			t.Fatalf("removeCalls = %d, want 1", removeCalls)
 		}
@@ -842,7 +842,7 @@ func TestModel_ForceRemove_SeparateConfirmationAndIdleSuppression(t *testing.T) 
 	m, cmd = updateModel(t, m, keyRune('D'))
 	m = drainCmd(t, m, cmd)
 	m, cmd = updateModel(t, m, keyCode(tea.KeyEnter))
-	m = drainCmd(t, m, cmd)
+	drainCmd(t, m, cmd)
 
 	if !removed || !gotOpts.Force || gotOpts.DeleteBranch {
 		t.Errorf("Force remove result: removed=%v opts=%+v, want removed=true Force=true DeleteBranch=false", removed, gotOpts)
@@ -1112,7 +1112,7 @@ func TestModel_EditorAction(t *testing.T) {
 
 		// Editor exits cleanly -> returns to list and triggers refresh.
 		m, afterCmd := updateModel(t, m, finishFn(nil))
-		m = drainCmd(t, m, afterCmd)
+		drainCmd(t, m, afterCmd)
 		if listCalls != 2 {
 			t.Errorf("listCalls = %d after editor exit, want 2", listCalls)
 		}
@@ -1170,7 +1170,7 @@ func TestModel_ShellAction(t *testing.T) {
 		mEmpty := tui.NewModel(context.Background(), staticSource(nil), tui.WithNoColor(true), tui.WithExecProcess(captureExec))
 		mEmpty = loadInitial(t, mEmpty)
 		mEmpty, cmd := updateModel(t, mEmpty, keyRune('s'))
-		mEmpty = drainCmd(t, mEmpty, cmd)
+		drainCmd(t, mEmpty, cmd)
 		if execCalls != 0 {
 			t.Fatalf("execCalls on empty list = %d, want 0", execCalls)
 		}
@@ -1257,7 +1257,7 @@ func TestModel_ShellAction(t *testing.T) {
 
 		// Shell exits -> refreshes list.
 		m, afterCmd := updateModel(t, m, finishFn(nil))
-		m = drainCmd(t, m, afterCmd)
+		drainCmd(t, m, afterCmd)
 		if listCalls != 2 {
 			t.Errorf("listCalls = %d after shell exit, want 2", listCalls)
 		}

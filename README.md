@@ -1,6 +1,13 @@
 # git-worktui
 
+[![CI](https://github.com/gutocarvalho1/git-worktui/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gutocarvalho1/git-worktui/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/gutocarvalho1/git-worktui)](https://github.com/gutocarvalho1/git-worktui/releases/latest)
+[![Go version](https://img.shields.io/github/go-mod/go-version/gutocarvalho1/git-worktui)](go.mod)
+[![License: MIT](https://img.shields.io/github/license/gutocarvalho1/git-worktui)](LICENSE)
+
 A small, fast interactive terminal dashboard and scriptable CLI for Git worktrees, built on native `git`.
+
+![Creating a worktree in the git-worktui dashboard and moving the shell into it](docs/assets/demo.gif)
 
 ## Why git-worktui?
 

@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an idea or improvement
+labels: [enhancement, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        git-worktui is deliberately small. Lifecycle hooks and forge integration (pull request or CI status,
+        AI summaries) are [out of scope for v1](https://github.com/gutocarvalho1/git-worktui/blob/main/docs/adr/0003-v1-scope-excludes-hooks-and-forge.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds you've tried
