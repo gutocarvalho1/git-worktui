@@ -1,0 +1,66 @@
+version: 2
+
+project_name: git-wt
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: git-wt
+    main: ./cmd/git-wt
+    binary: git-wt
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs(\\([^)]+\\))?:"
+      - "^test(\\([^)]+\\))?:"
+      - "^ci(\\([^)]+\\))?:"
+
+homebrew_casks:
+  - name: git-wt
+    ids:
+      - default
+    binaries:
+      - git-wt
+    homepage: "https://github.com/gutocarvalho1/git-wt"
+    description: "Small, fast TUI dashboard and CLI for Git worktrees"
+    repository:
+      owner: gutocarvalho1
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/git-wt"]
+          end

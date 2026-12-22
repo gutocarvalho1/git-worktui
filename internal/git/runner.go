@@ -32,6 +32,11 @@ func (e *CommandError) Unwrap() error {
 	return e.Err
 }
 
+func isExitCode(err error, code int) bool {
+	var cmdErr *CommandError
+	return errors.As(err, &cmdErr) && cmdErr.ExitCode == code
+}
+
 // Run executes the git binary in dir with the given arguments and returns stdout.
 func Run(ctx context.Context, dir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
