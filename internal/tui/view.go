@@ -8,8 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/format"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/format"
 )
 
 const (
@@ -126,9 +126,9 @@ func (m Model) renderList() string {
 
 	var lines []string
 
-	title := "git-wt"
+	title := "git-worktui"
 	if len(m.rows) > 0 {
-		title = fmt.Sprintf("git-wt (%d)", len(m.rows))
+		title = fmt.Sprintf("git-worktui (%d)", len(m.rows))
 	}
 	headerLine := th.title.Render(title)
 	if m.refreshing && len(m.rows) > 0 {
@@ -240,7 +240,7 @@ func (m Model) renderHelp() string {
 	width := m.effectiveWidth()
 
 	rawLines := []string{
-		th.title.Render("git-wt — Help"),
+		th.title.Render("git-worktui — Help"),
 		"",
 		"Key bindings:",
 		"  j/k, ↑/↓   Move selection",
@@ -249,7 +249,7 @@ func (m Model) renderHelp() string {
 		"  d          Remove selected linked worktree",
 		"  D          Force remove selected linked worktree (discards changes)",
 		"  p          Prune stale worktrees",
-		"  e          Open editor in selected worktree (wt.editor / $VISUAL / $EDITOR)",
+		"  e          Open editor in selected worktree (worktui.editor / $VISUAL / $EDITOR)",
 		"  s          Open shell in selected worktree ($SHELL / %COMSPEC%)",
 		"  r          Refresh worktrees and status",
 		"  /          Filter worktrees by branch, path, or commit subject",

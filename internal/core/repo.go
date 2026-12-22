@@ -4,7 +4,7 @@ import (
 	"context"
 	"path/filepath"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
 
 // ErrNotARepo indicates the working directory is not inside a Git repository.

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gutocarvalho1/git-wt/internal/cli"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/cli"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func writeCLIFile(t *testing.T, dir, relPath, content string) {
@@ -443,7 +443,7 @@ func TestRun_BareCommand(t *testing.T) {
 		}
 	})
 
-	t.Run("inside main and linked worktrees with no terminal exits 1 pointing to git wt list", func(t *testing.T) {
+	t.Run("inside main and linked worktrees with no terminal exits 1 pointing to git worktui list", func(t *testing.T) {
 		tr := testrepo.New(t)
 		linked := tr.AddWorktree("wt-feat", "feat/ui")
 
@@ -463,8 +463,8 @@ func TestRun_BareCommand(t *testing.T) {
 				if stdout.Len() != 0 {
 					t.Errorf("expected empty stdout, got %q", stdout.String())
 				}
-				if !strings.Contains(stderr.String(), "git wt list") {
-					t.Errorf("stderr = %q, want message pointing to 'git wt list'", stderr.String())
+				if !strings.Contains(stderr.String(), "git worktui list") {
+					t.Errorf("stderr = %q, want message pointing to 'git worktui list'", stderr.String())
 				}
 			})
 		}
@@ -501,7 +501,7 @@ func TestRun_UsageAndHelpExitCodes(t *testing.T) {
 		})
 	}
 
-	t.Run("help mentions interactive TUI for bare git wt", func(t *testing.T) {
+	t.Run("help mentions interactive TUI for bare git worktui", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := cli.Run(context.Background(), []string{"help"}, wd, &stdout, &stderr)
 		if code != cli.ExitOK {

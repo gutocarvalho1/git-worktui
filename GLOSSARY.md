@@ -1,4 +1,4 @@
-# git-wt
+# git-worktui
 
 A Git worktree manager: an interactive terminal dashboard plus a few scriptable commands, for people who keep several worktrees open at once (often one per AI coding agent).
 
@@ -23,7 +23,7 @@ A worktree git still records but whose directory is missing. Git calls this "pru
 _Avoid_: Dead, orphaned, broken worktree
 
 **Worktree home**:
-The directory where git-wt creates new linked worktrees for a repository: `../<repo>.worktrees/` by default.
+The directory where git-worktui creates new linked worktrees for a repository: `../<repo>.worktrees/` by default.
 _Avoid_: Worktree root, worktrees dir, base path
 
 **Branch slug**:
@@ -31,7 +31,7 @@ The filesystem-safe form of a branch name used as a worktree's directory name (`
 _Avoid_: Branch dir, safe name
 
 **Base branch**:
-The branch a new branch starts from when git-wt creates a worktree for it; by default, the repository's default branch.
+The branch a new branch starts from when git-worktui creates a worktree for it; by default, the repository's default branch.
 _Avoid_: Parent branch, source branch
 
 ### Actions

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestParseStatus_CleanWithUpstreamAndAheadBehind(t *testing.T) {

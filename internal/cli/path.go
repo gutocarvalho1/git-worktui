@@ -8,14 +8,14 @@ import (
 	"io"
 	"strings"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
 )
 
 func runPath(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("git-wt path", flag.ContinueOnError)
+	fs := flag.NewFlagSet("git-worktui path", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "Usage: git wt path <branch>")
+		fmt.Fprintln(stderr, "Usage: git worktui path <branch>")
 	}
 
 	if err := fs.Parse(args); err != nil {
@@ -27,9 +27,9 @@ func runPath(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 
 	if fs.NArg() != 1 {
 		if fs.NArg() == 0 {
-			fmt.Fprintln(stderr, "git-wt path: missing branch argument")
+			fmt.Fprintln(stderr, "git-worktui path: missing branch argument")
 		} else {
-			fmt.Fprintf(stderr, "git-wt path: unexpected arguments: %s\n", strings.Join(fs.Args()[1:], " "))
+			fmt.Fprintf(stderr, "git-worktui path: unexpected arguments: %s\n", strings.Join(fs.Args()[1:], " "))
 		}
 		fs.Usage()
 		return ExitUsage
@@ -37,18 +37,18 @@ func runPath(ctx context.Context, args []string, wd string, stdout, stderr io.Wr
 
 	repo, err := core.DiscoverRepo(ctx, wd)
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
 	wtPath, err := repo.WorktreePath(ctx, fs.Arg(0))
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
 	if _, err := fmt.Fprintln(stdout, wtPath); err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 

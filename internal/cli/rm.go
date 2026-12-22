@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
 )
 
 type rmArgs struct {
@@ -25,14 +25,14 @@ func runRm(ctx context.Context, args []string, wd string, stdout, stderr io.Writ
 		return ExitOK
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt rm: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui rm: %v\n", err)
 		writeRmUsage(stderr)
 		return ExitUsage
 	}
 
 	repo, err := core.DiscoverRepo(ctx, wd)
 	if err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
@@ -42,7 +42,7 @@ func runRm(ctx context.Context, args []string, wd string, stdout, stderr io.Writ
 		Force:        parsed.force,
 		DeleteBranch: parsed.deleteBranch,
 	}); err != nil {
-		fmt.Fprintf(stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
 	}
 
@@ -120,5 +120,5 @@ func parseBoolFlag(arg, val string, hasEq bool) (bool, error) {
 }
 
 func writeRmUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: git wt rm <branch|path> [--force] [--delete-branch]")
+	fmt.Fprintln(w, "Usage: git worktui rm <branch|path> [--force] [--delete-branch]")
 }

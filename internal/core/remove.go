@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
 
 // ErrMainWorktree indicates an attempt to remove the repository's main worktree.

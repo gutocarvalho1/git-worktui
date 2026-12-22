@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestSamePath(t *testing.T) {

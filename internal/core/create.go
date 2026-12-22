@@ -9,11 +9,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
 
 // ErrNoBaseBranch indicates that no base branch could be determined automatically.
-var ErrNoBaseBranch = errors.New(`cannot determine base branch: set it with "git config wt.base <branch>" or pass --base <ref>`)
+var ErrNoBaseBranch = errors.New(`cannot determine base branch: set it with "git config worktui.base <branch>" or pass --base <ref>`)
 
 // PathExistsError reports that the target worktree path already exists.
 type PathExistsError struct {
@@ -94,11 +94,11 @@ func isUnsafeSlugRune(r rune) bool {
 }
 
 // WorktreeHome returns the directory where new linked worktrees are placed by default.
-// If `git config wt.dir` is set and non-empty, relative values are resolved against
+// If `git config worktui.dir` is set and non-empty, relative values are resolved against
 // the main worktree and absolute values are cleaned. Otherwise it defaults to
 // `../<repo>.worktrees` beside the main worktree.
 func (r *Repo) WorktreeHome(ctx context.Context) (string, error) {
-	dir, ok, err := git.ConfigGetPath(ctx, r.WorktreeRoot, "wt.dir")
+	dir, ok, err := git.ConfigGetPath(ctx, r.WorktreeRoot, "worktui.dir")
 	if err != nil {
 		return "", err
 	}
@@ -112,14 +112,14 @@ func (r *Repo) WorktreeHome(ctx context.Context) (string, error) {
 }
 
 // ResolveBaseBranch determines the base branch for a new branch using the
-// precedence: explicitBase, git config wt.base, refs/remotes/origin/HEAD,
+// precedence: explicitBase, git config worktui.base, refs/remotes/origin/HEAD,
 // local main, local master.
 func (r *Repo) ResolveBaseBranch(ctx context.Context, explicitBase string) (string, error) {
 	if base := strings.TrimSpace(explicitBase); base != "" {
 		return base, nil
 	}
 
-	if configured, ok, err := git.ConfigGet(ctx, r.WorktreeRoot, "wt.base"); err != nil {
+	if configured, ok, err := git.ConfigGet(ctx, r.WorktreeRoot, "worktui.base"); err != nil {
 		return "", err
 	} else if ok && strings.TrimSpace(configured) != "" {
 		return strings.TrimSpace(configured), nil

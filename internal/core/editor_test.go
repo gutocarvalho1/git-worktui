@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestParseCommand(t *testing.T) {
@@ -102,9 +102,9 @@ func TestParseCommand(t *testing.T) {
 func TestResolveEditor_PrecedenceAndErrors(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("wt.editor beats VISUAL and EDITOR", func(t *testing.T) {
+	t.Run("worktui.editor beats VISUAL and EDITOR", func(t *testing.T) {
 		tr := testrepo.New(t)
-		tr.Git(tr.Root, "config", "wt.editor", "code --wait")
+		tr.Git(tr.Root, "config", "worktui.editor", "code --wait")
 		t.Setenv("VISUAL", "nvim -p")
 		t.Setenv("EDITOR", "vim")
 
@@ -122,9 +122,9 @@ func TestResolveEditor_PrecedenceAndErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("VISUAL beats EDITOR when wt.editor is unset or blank", func(t *testing.T) {
+	t.Run("VISUAL beats EDITOR when worktui.editor is unset or blank", func(t *testing.T) {
 		tr := testrepo.New(t)
-		tr.Git(tr.Root, "config", "wt.editor", "   ")
+		tr.Git(tr.Root, "config", "worktui.editor", "   ")
 		t.Setenv("VISUAL", "nvim -p")
 		t.Setenv("EDITOR", "vim")
 
@@ -142,7 +142,7 @@ func TestResolveEditor_PrecedenceAndErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("EDITOR used when wt.editor and VISUAL are unset", func(t *testing.T) {
+	t.Run("EDITOR used when worktui.editor and VISUAL are unset", func(t *testing.T) {
 		tr := testrepo.New(t)
 		t.Setenv("VISUAL", "")
 		t.Setenv("EDITOR", "vi")
@@ -175,14 +175,14 @@ func TestResolveEditor_PrecedenceAndErrors(t *testing.T) {
 		if !errors.Is(err, core.ErrNoEditor) {
 			t.Fatalf("ResolveEditor error = %v, want ErrNoEditor", err)
 		}
-		if !strings.Contains(err.Error(), "wt.editor") {
-			t.Errorf("ErrNoEditor message %q should mention wt.editor", err.Error())
+		if !strings.Contains(err.Error(), "worktui.editor") {
+			t.Errorf("ErrNoEditor message %q should mention worktui.editor", err.Error())
 		}
 	})
 
-	t.Run("invalid quoting in wt.editor returns parse error", func(t *testing.T) {
+	t.Run("invalid quoting in worktui.editor returns parse error", func(t *testing.T) {
 		tr := testrepo.New(t)
-		tr.Git(tr.Root, "config", "wt.editor", `"unclosed --wait`)
+		tr.Git(tr.Root, "config", "worktui.editor", `"unclosed --wait`)
 		t.Setenv("VISUAL", "vim")
 
 		repo, err := core.DiscoverRepo(ctx, tr.Root)
@@ -192,7 +192,7 @@ func TestResolveEditor_PrecedenceAndErrors(t *testing.T) {
 
 		_, err = repo.ResolveEditor(ctx)
 		if err == nil {
-			t.Fatal("expected error for invalid wt.editor quoting, got nil")
+			t.Fatal("expected error for invalid worktui.editor quoting, got nil")
 		}
 		if errors.Is(err, core.ErrNoEditor) {
 			t.Errorf("expected parse error, not ErrNoEditor: %v", err)

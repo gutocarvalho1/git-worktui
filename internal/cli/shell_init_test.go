@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/cli"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/cli"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestRunShellInit_SupportedShellsOutsideRepo(t *testing.T) {
@@ -26,8 +26,8 @@ func TestRunShellInit_SupportedShellsOutsideRepo(t *testing.T) {
 		{
 			shell: "bash",
 			wantContains: []string{
-				"gwt()",
-				"command git wt",
+				"worktui()",
+				"command git worktui",
 				"new|path",
 				`cd -- "$dir"`,
 				"local ",
@@ -36,8 +36,8 @@ func TestRunShellInit_SupportedShellsOutsideRepo(t *testing.T) {
 		{
 			shell: "zsh",
 			wantContains: []string{
-				"gwt()",
-				"command git wt",
+				"worktui()",
+				"command git worktui",
 				"new|path",
 				`cd -- "$dir"`,
 				"local ",
@@ -51,8 +51,8 @@ func TestRunShellInit_SupportedShellsOutsideRepo(t *testing.T) {
 		{
 			shell: "fish",
 			wantContains: []string{
-				"function gwt",
-				"command git wt",
+				"function worktui",
+				"command git worktui",
 				"switch -- $argv[1]",
 				"case new path",
 				"cd -- $dir",
@@ -62,8 +62,8 @@ func TestRunShellInit_SupportedShellsOutsideRepo(t *testing.T) {
 		{
 			shell: "pwsh",
 			wantContains: []string{
-				"function gwt",
-				"& git wt @args",
+				"function worktui",
+				"& git worktui @args",
 				"Set-Location -LiteralPath $dir",
 				"$LASTEXITCODE",
 			},
@@ -126,16 +126,16 @@ func TestRunShellInit_UsageAndHelp(t *testing.T) {
 			if stdout.Len() != 0 {
 				t.Errorf("Run(%v) expected empty stdout, got %q", tc.args, stdout.String())
 			}
-			if !strings.Contains(stderr.String(), "Usage: git wt shell-init") {
+			if !strings.Contains(stderr.String(), "Usage: git worktui shell-init") {
 				t.Errorf("Run(%v) stderr = %q, want shell-init usage message", tc.args, stderr.String())
 			}
 		})
 	}
 }
 
-// TestGitWTHelperProcess acts as the `git-wt` executable when invoked by shell integration tests.
-func TestGitWTHelperProcess(t *testing.T) {
-	if os.Getenv("GO_WANT_GIT_WT_HELPER") != "1" {
+// TestGitWorktuiHelperProcess acts as the `git-worktui` executable when invoked by shell integration tests.
+func TestGitWorktuiHelperProcess(t *testing.T) {
+	if os.Getenv("GO_WANT_GIT_WORKTUI_HELPER") != "1" {
 		return
 	}
 	var args []string
@@ -147,7 +147,7 @@ func TestGitWTHelperProcess(t *testing.T) {
 	}
 	wd, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "git-worktui: %v\n", err)
 		os.Exit(cli.ExitError)
 	}
 	os.Exit(cli.Run(context.Background(), args, wd, os.Stdout, os.Stderr))
@@ -177,8 +177,8 @@ func TestShellInit_POSIXExecution_RealBinary(t *testing.T) {
 	}
 
 	binDir := t.TempDir()
-	writeExecutable(t, binDir, "git-wt", fmt.Sprintf(
-		"#!/bin/sh\nexec env GO_WANT_GIT_WT_HELPER=1 %s -test.run='^TestGitWTHelperProcess$' -- \"$@\"\n",
+	writeExecutable(t, binDir, "git-worktui", fmt.Sprintf(
+		"#!/bin/sh\nexec env GO_WANT_GIT_WORKTUI_HELPER=1 %s -test.run='^TestGitWorktuiHelperProcess$' -- \"$@\"\n",
 		shellSingleQuote(testBin),
 	))
 
@@ -202,7 +202,7 @@ func TestShellInit_POSIXExecution_RealBinary(t *testing.T) {
 		t.Run(shell, func(t *testing.T) {
 			runShell := func(t *testing.T, startDir, body string) (string, string, int) {
 				t.Helper()
-				script := fmt.Sprintf("eval \"$(git wt shell-init %s)\"\n%s", shell, body)
+				script := fmt.Sprintf("eval \"$(git worktui shell-init %s)\"\n%s", shell, body)
 				args := []string{"-c", script}
 				if shell == "bash" {
 					args = []string{"--norc", "--noprofile", "-c", script}
@@ -232,11 +232,11 @@ func TestShellInit_POSIXExecution_RealBinary(t *testing.T) {
 set -eu
 dir=keep_dir
 rc=99
-gwt path feat/x
+worktui path feat/x
 p1="$(pwd -P)"
-gwt path fix/spaces
+worktui path fix/spaces
 p2="$(pwd -P)"
-gwt path main
+worktui path main
 p3="$(pwd -P)"
 printf '%s\n%s\n%s\n%s\n%s\n' "$p1" "$p2" "$p3" "$dir" "$rc"
 `)
@@ -260,7 +260,7 @@ printf '%s\n%s\n%s\n%s\n%s\n' "$p1" "$p2" "$p3" "$dir" "$rc"
 
 			t.Run("list passthrough does not cd", func(t *testing.T) {
 				stdout, stderr, code := runShell(t, tr.Root, `
-out="$(gwt list)"
+out="$(worktui list)"
 printf 'PWD=%s\n%s\n' "$(pwd -P)" "$out"
 `)
 				if code != 0 {
@@ -283,7 +283,7 @@ printf 'PWD=%s\n%s\n' "$(pwd -P)" "$out"
 				stdout, stderr, code := runShell(t, tr.Root, `
 set -eu
 rc=0
-gwt path does-not-exist || rc=$?
+worktui path does-not-exist || rc=$?
 printf '%d\n%s\n' "$rc" "$(pwd -P)"
 `)
 				if code != 0 {
@@ -300,7 +300,7 @@ printf '%d\n%s\n' "$rc" "$(pwd -P)"
 			t.Run("path missing arg preserves exit 2 and does not cd", func(t *testing.T) {
 				stdout, stderr, code := runShell(t, tr.Root, `
 rc=0
-gwt path || rc=$?
+worktui path || rc=$?
 printf '%d\n%s\n' "$rc" "$(pwd -P)"
 `)
 				if code != 0 {
@@ -309,7 +309,7 @@ printf '%d\n%s\n' "$rc" "$(pwd -P)"
 				if stdout != fmt.Sprintf("2\n%s\n", tr.Root) {
 					t.Errorf("stdout = %q, want exit 2 and unchanged cwd %q", stdout, tr.Root)
 				}
-				if !strings.Contains(stderr, "Usage: git wt path <branch>") {
+				if !strings.Contains(stderr, "Usage: git worktui path <branch>") {
 					t.Errorf("stderr = %q, want path usage", stderr)
 				}
 			})
@@ -317,7 +317,7 @@ printf '%d\n%s\n' "$rc" "$(pwd -P)"
 			t.Run("path to stale worktree fails cd and returns non-zero", func(t *testing.T) {
 				stdout, stderr, code := runShell(t, tr.Root, `
 rc=0
-gwt path stale-branch || rc=$?
+worktui path stale-branch || rc=$?
 printf '%d\n%s\n' "$rc" "$(pwd -P)"
 `)
 				if code != 0 {
@@ -331,7 +331,7 @@ printf '%d\n%s\n' "$rc" "$(pwd -P)"
 
 			t.Run("flag passthrough -h does not cd", func(t *testing.T) {
 				stdout, stderr, code := runShell(t, tr.Root, `
-gwt -h
+worktui -h
 printf '%s\n' "$(pwd -P)"
 `)
 				if code != 0 {
@@ -340,7 +340,7 @@ printf '%s\n' "$(pwd -P)"
 				if stdout != tr.Root+"\n" {
 					t.Errorf("stdout = %q, want %q", stdout, tr.Root+"\n")
 				}
-				if !strings.Contains(stderr, "Usage: git wt [command]") {
+				if !strings.Contains(stderr, "Usage: git worktui [command]") {
 					t.Errorf("stderr = %q, want root usage", stderr)
 				}
 			})
@@ -379,12 +379,12 @@ func TestShellInit_POSIXExecution_NoArgAndNewStub(t *testing.T) {
 		return out.String()
 	}
 
-	// Stub git-wt executable supporting no-arg TUI simulation, `new`, and passthrough subcommands.
+	// Stub git-worktui executable supporting no-arg TUI simulation, `new`, and passthrough subcommands.
 	binDir := filepath.Join(base, "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatalf("mkdir bin: %v", err)
 	}
-	writeExecutable(t, binDir, "git-wt", `#!/bin/sh
+	writeExecutable(t, binDir, "git-worktui", `#!/bin/sh
 case "${STUB_MODE:-}" in
   tui-pick)
     [ $# -eq 0 ] || { echo "expected 0 args, got $#" >&2; exit 9; }
@@ -465,28 +465,28 @@ exit 99
 			}
 
 			t.Run("no-arg cds into chosen path with spaces", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "tui-pick", `set -eu; gwt; pwd -P`)
+				stdout, stderr, code := runStub(t, "tui-pick", `set -eu; worktui; pwd -P`)
 				if code != 0 || stderr != "" || stdout != targetSpaced+"\n" {
 					t.Errorf("got code=%d stdout=%q stderr=%q, want code=0 stdout=%q", code, stdout, stderr, targetSpaced+"\n")
 				}
 			})
 
 			t.Run("no-arg empty output does not cd", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "tui-empty", `set -eu; gwt; pwd -P`)
+				stdout, stderr, code := runStub(t, "tui-empty", `set -eu; worktui; pwd -P`)
 				if code != 0 || stderr != "" || stdout != startDir+"\n" {
 					t.Errorf("got code=%d stdout=%q stderr=%q, want code=0 stdout=%q", code, stdout, stderr, startDir+"\n")
 				}
 			})
 
 			t.Run("no-arg non-zero exit does not cd and preserves exit code", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "tui-fail-with-stdout", `set -eu; rc=0; gwt || rc=$?; printf '%d\n%s\n' "$rc" "$(pwd -P)"`)
+				stdout, stderr, code := runStub(t, "tui-fail-with-stdout", `set -eu; rc=0; worktui || rc=$?; printf '%d\n%s\n' "$rc" "$(pwd -P)"`)
 				if code != 0 || stderr != "" || stdout != fmt.Sprintf("7\n%s\n", startDir) {
 					t.Errorf("got code=%d stdout=%q stderr=%q, want rc=7 and cwd=%q", code, stdout, stderr, startDir)
 				}
 			})
 
 			t.Run("new cds into created path with spaces and forwards args", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "new-ok", `set -eu; gwt new feat/demo --base main; pwd -P`)
+				stdout, stderr, code := runStub(t, "new-ok", `set -eu; worktui new feat/demo --base main; pwd -P`)
 				if code != 0 || stderr != "" || stdout != newSpaced+"\n" {
 					t.Errorf("got code=%d stdout=%q stderr=%q, want code=0 stdout=%q", code, stdout, stderr, newSpaced+"\n")
 				}
@@ -500,21 +500,21 @@ exit 99
 			})
 
 			t.Run("new empty output does not cd", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "new-empty", `set -eu; gwt new -h; pwd -P`)
+				stdout, stderr, code := runStub(t, "new-empty", `set -eu; worktui new -h; pwd -P`)
 				if code != 0 || stderr != "" || stdout != startDir+"\n" {
 					t.Errorf("got code=%d stdout=%q stderr=%q, want code=0 stdout=%q", code, stdout, stderr, startDir+"\n")
 				}
 			})
 
 			t.Run("new non-zero exit does not cd and preserves exit code", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "new-fail", `rc=0; gwt new feat/fail || rc=$?; printf '%d\n%s\n' "$rc" "$(pwd -P)"`)
+				stdout, stderr, code := runStub(t, "new-fail", `rc=0; worktui new feat/fail || rc=$?; printf '%d\n%s\n' "$rc" "$(pwd -P)"`)
 				if code != 0 || stdout != fmt.Sprintf("1\n%s\n", startDir) || !strings.Contains(stderr, "simulated new failure") {
 					t.Errorf("got code=%d stdout=%q stderr=%q", code, stdout, stderr)
 				}
 			})
 
 			t.Run("non-cd subcommand passes stdout through without cding", func(t *testing.T) {
-				stdout, stderr, code := runStub(t, "other-prints-dir", `out="$(gwt rm feat/x)"; printf '%s\n%s\n' "$out" "$(pwd -P)"`)
+				stdout, stderr, code := runStub(t, "other-prints-dir", `out="$(worktui rm feat/x)"; printf '%s\n%s\n' "$out" "$(pwd -P)"`)
 				want := fmt.Sprintf("%s\n%s\n", targetSpaced, startDir)
 				if code != 0 || stderr != "" || stdout != want {
 					t.Errorf("got code=%d stdout=%q stderr=%q, want %q", code, stdout, stderr, want)

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/core"
-	"github.com/gutocarvalho1/git-wt/internal/git"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/core"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func writeCoreRemoveFile(t *testing.T, dir, relPath, content string) {
@@ -207,11 +207,11 @@ func TestInspectRemove(t *testing.T) {
 		}
 	})
 
-	t.Run("respects wt.base config for MergedIntoBase", func(t *testing.T) {
+	t.Run("respects worktui.base config for MergedIntoBase", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.Git(tr.Root, "checkout", "-b", "develop")
 		tr.CommitFile(tr.Root, "dev.txt", "dev\n", "Develop commit")
-		tr.Git(tr.Root, "config", "wt.base", "develop")
+		tr.Git(tr.Root, "config", "worktui.base", "develop")
 
 		wtPath := tr.AddWorktree("wt-dev-child", "feat/on-dev")
 		tr.Git(tr.Root, "checkout", "main")

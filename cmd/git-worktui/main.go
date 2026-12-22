@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/gutocarvalho1/git-wt/internal/cli"
+	"github.com/gutocarvalho1/git-worktui/internal/cli"
 )
 
 func main() {
 	wd, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "git-wt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "git-worktui: %v\n", err)
 		os.Exit(cli.ExitError)
 	}
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gutocarvalho1/git-wt/internal/cli"
-	"github.com/gutocarvalho1/git-wt/internal/testrepo"
+	"github.com/gutocarvalho1/git-worktui/internal/cli"
+	"github.com/gutocarvalho1/git-worktui/internal/testrepo"
 )
 
 func TestRunPrune_DryRunAndPrune(t *testing.T) {

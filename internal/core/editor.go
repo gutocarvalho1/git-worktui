@@ -9,12 +9,12 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/gutocarvalho1/git-wt/internal/git"
+	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
 
 // ErrNoEditor indicates that no editor command is configured via git config
-// wt.editor, $VISUAL, or $EDITOR.
-var ErrNoEditor = errors.New(`no editor configured: set "git config wt.editor <cmd>", $VISUAL, or $EDITOR`)
+// worktui.editor, $VISUAL, or $EDITOR.
+var ErrNoEditor = errors.New(`no editor configured: set "git config worktui.editor <cmd>", $VISUAL, or $EDITOR`)
 
 // Command represents a parsed external executable and its fixed arguments.
 type Command struct {
@@ -23,14 +23,14 @@ type Command struct {
 }
 
 // ResolveEditor determines the editor command using the precedence:
-// git config wt.editor, $VISUAL, $EDITOR.
+// git config worktui.editor, $VISUAL, $EDITOR.
 func (r *Repo) ResolveEditor(ctx context.Context) (Command, error) {
-	if configured, ok, err := git.ConfigGet(ctx, r.WorktreeRoot, "wt.editor"); err != nil {
+	if configured, ok, err := git.ConfigGet(ctx, r.WorktreeRoot, "worktui.editor"); err != nil {
 		return Command{}, err
 	} else if ok && strings.TrimSpace(configured) != "" {
 		cmd, err := ParseCommand(configured)
 		if err != nil {
-			return Command{}, fmt.Errorf("invalid wt.editor %q: %w", configured, err)
+			return Command{}, fmt.Errorf("invalid worktui.editor %q: %w", configured, err)
 		}
 		return cmd, nil
 	}
