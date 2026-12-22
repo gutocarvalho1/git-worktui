@@ -9,8 +9,10 @@ Use [GitHub Issues](https://github.com/gutocarvalho1/git-worktui/issues) for bug
 When reporting a bug, it helps to include:
 
 - Your operating system and shell (for example, Linux with `bash`, macOS with `zsh`, or Windows with `pwsh`)
-- Your Git version (`git --version`)
+- The output of `git --version` and `git worktui --version`
 - The command you ran and what happened versus what you expected
+
+Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Before you write code
 
@@ -33,10 +35,11 @@ go build ./cmd/git-worktui
 Before opening a pull request, run:
 
 ```sh
-gofmt -l .     # should print nothing
-go vet ./...
 go test ./...
+golangci-lint run
 ```
+
+The linter is [golangci-lint](https://golangci-lint.run/docs/welcome/install/) v2, which also checks formatting.
 
 If you changed dependencies, also run `go mod tidy` and `go run ./tools/licenses`, and commit the updated files. CI runs the tests on Linux, macOS, and Windows.
 

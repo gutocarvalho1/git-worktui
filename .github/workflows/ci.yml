@@ -26,6 +26,20 @@ jobs:
       - name: Test
         run: go test -v ./...
 
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+
   licenses:
     name: Third-party licenses
     runs-on: ubuntu-latest

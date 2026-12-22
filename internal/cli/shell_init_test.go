@@ -204,9 +204,10 @@ func TestShellInit_POSIXExecution_RealBinary(t *testing.T) {
 				t.Helper()
 				script := fmt.Sprintf("eval \"$(git worktui shell-init %s)\"\n%s", shell, body)
 				args := []string{"-c", script}
-				if shell == "bash" {
+				switch shell {
+				case "bash":
 					args = []string{"--norc", "--noprofile", "-c", script}
-				} else if shell == "zsh" {
+				case "zsh":
 					args = []string{"-f", "-c", script}
 				}
 				cmd := exec.Command(shellPath, args...)
@@ -441,9 +442,10 @@ exit 99
 				t.Helper()
 				script := initScript + "\n" + body
 				args := []string{"-c", script}
-				if shell == "bash" {
+				switch shell {
+				case "bash":
 					args = []string{"--norc", "--noprofile", "-c", script}
-				} else if shell == "zsh" {
+				case "zsh":
 					args = []string{"-f", "-c", script}
 				}
 				cmd := exec.Command(shellPath, args...)
