@@ -25,3 +25,21 @@ jobs:
 
       - name: Test
         run: go test -v ./...
+
+  licenses:
+    name: Third-party licenses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Check THIRD_PARTY_LICENSES is up to date
+        run: |
+          go run ./tools/licenses
+          git diff --exit-code -- THIRD_PARTY_LICENSES || {
+            echo "::error::THIRD_PARTY_LICENSES is out of date. Run 'go run ./tools/licenses' and commit the result."
+            exit 1
+          }
