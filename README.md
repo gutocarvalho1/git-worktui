@@ -272,7 +272,7 @@ git config worktui.editor "code --wait"
 
 ## Contributing
 
-Bug reports and discussions are welcome on GitHub Issues; external pull requests are not currently accepted. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, ideas, and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the development setup and guidelines.
 
 ## Acknowledgements
 
