@@ -149,7 +149,13 @@ Print the `worktui` wrapper function for the given shell.
 
 #### `git worktui help`
 
-Show usage information and available commands (`-h` / `--help` also works on the root command and every subcommand).
+Show usage information and available commands. `git worktui -h` does the same, and every subcommand accepts `-h` or `--help`.
+
+Git handles `git worktui --help` itself by looking for a manual page, which `git-worktui` doesn't have. Use `git worktui -h` or `git-worktui --help` instead.
+
+#### `git worktui version`
+
+Print the installed version. `git worktui --version` does the same.
 
 ### Exit codes and `NO_COLOR`
 
