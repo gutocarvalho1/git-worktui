@@ -17,8 +17,6 @@ type rmArgs struct {
 }
 
 func runRm(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
-	_ = stdout
-
 	parsed, help, err := parseRmArgs(args)
 	if help {
 		writeRmUsage(stderr)
@@ -36,14 +34,18 @@ func runRm(ctx context.Context, args []string, wd string, stdout, stderr io.Writ
 		return ExitError
 	}
 
-	if _, err := repo.RemoveWorktree(ctx, core.RemoveOptions{
+	result, err := repo.RemoveWorktree(ctx, core.RemoveOptions{
 		Target:       parsed.target,
 		WorkDir:      wd,
 		Force:        parsed.force,
 		DeleteBranch: parsed.deleteBranch,
-	}); err != nil {
+	})
+	if err != nil {
 		fmt.Fprintf(stderr, "git-worktui: %v\n", err)
 		return ExitError
+	}
+	if result.BranchDeleted {
+		fmt.Fprintf(stdout, "Deleted branch %s (was %s)\n", result.Worktree.Branch, result.DeletedHead)
 	}
 
 	return ExitOK
@@ -121,4 +123,8 @@ func parseBoolFlag(arg, val string, hasEq bool) (bool, error) {
 
 func writeRmUsage(w io.Writer) {
 	fmt.Fprintln(w, "Usage: git worktui rm <branch|path> [--force] [--delete-branch]")
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "  --force          Remove even with uncommitted or untracked changes")
+	fmt.Fprintln(w, "  --delete-branch  Also delete the branch, if git considers it merged or it")
+	fmt.Fprintln(w, "                   is landed or empty")
 }

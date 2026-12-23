@@ -108,8 +108,12 @@ func TestRunRm_TargetsAndFlagPositions(t *testing.T) {
 			if code != cli.ExitOK {
 				t.Fatalf("Run(%v) = %d, want %d (stderr: %s)", tc.args, code, cli.ExitOK, stderr.String())
 			}
-			if stdout.Len() != 0 {
-				t.Errorf("expected empty stdout, got %q", stdout.String())
+			wantPrefix := ""
+			if tc.wantBranchGone {
+				wantPrefix = "Deleted branch " + tc.branch + " (was "
+			}
+			if got := stdout.String(); !strings.HasPrefix(got, wantPrefix) || (wantPrefix == "" && got != "") {
+				t.Errorf("stdout = %q, want prefix %q", got, wantPrefix)
 			}
 			if stderr.Len() != 0 {
 				t.Errorf("expected empty stderr, got %q", stderr.String())
@@ -268,14 +272,16 @@ func TestRunRm_DeleteBranch(t *testing.T) {
 		wtPath := tr.AddWorktree("wt-merged", "feat/merged")
 		tr.CommitFile(wtPath, "done.txt", "done\n", "Finish feature")
 		tr.Git(tr.Root, "merge", "--no-ff", "-m", "Merge feat/merged", "feat/merged")
+		sha := tr.Git(wtPath, "rev-parse", "--short", "HEAD")
 
 		var stdout, stderr bytes.Buffer
 		code := cli.Run(ctx, []string{"rm", "feat/merged", "--delete-branch"}, tr.Root, &stdout, &stderr)
 		if code != cli.ExitOK {
 			t.Fatalf("code=%d, want %d (stderr: %s)", code, cli.ExitOK, stderr.String())
 		}
-		if stdout.Len() != 0 || stderr.Len() != 0 {
-			t.Errorf("expected empty stdout/stderr, got stdout=%q stderr=%q", stdout.String(), stderr.String())
+		want := "Deleted branch feat/merged (was " + sha + ")\n"
+		if stdout.String() != want || stderr.Len() != 0 {
+			t.Errorf("stdout=%q stderr=%q, want stdout=%q and empty stderr", stdout.String(), stderr.String(), want)
 		}
 		if _, err := os.Stat(wtPath); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("worktree %q still exists", wtPath)

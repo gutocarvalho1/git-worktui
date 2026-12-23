@@ -163,3 +163,19 @@ func TestIsAncestor_RealRepo(t *testing.T) {
 		t.Fatalf("IsAncestor(invalid, main) = (%v, %v), want (false, error)", ok, err)
 	}
 }
+
+func TestParseVersion(t *testing.T) {
+	for output, want := range map[string][2]int{
+		"git version 2.43.0\n":                 {2, 43},
+		"git version 2.39.3 (Apple Git-145)\n": {2, 39},
+		"git version 2.45.0.windows.1\n":       {2, 45},
+	} {
+		major, minor, err := git.ParseVersion(output)
+		if err != nil || major != want[0] || minor != want[1] {
+			t.Errorf("ParseVersion(%q) = %d.%d, %v, want %d.%d", output, major, minor, err, want[0], want[1])
+		}
+	}
+	if _, _, err := git.ParseVersion("nonsense"); err == nil {
+		t.Error("ParseVersion(nonsense) succeeded, want error")
+	}
+}

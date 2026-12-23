@@ -15,7 +15,8 @@ func RemoveWorktree(ctx context.Context, repoDir, path string, force bool) error
 	return err
 }
 
-// DeleteBranch deletes a local branch via `git branch -d` (never `-D`).
+// DeleteBranch deletes a local branch via `git branch -d`, which refuses
+// branches git does not consider merged.
 func DeleteBranch(ctx context.Context, repoDir, branch string) error {
 	_, err := Run(ctx, repoDir, "branch", "-d", "--", branch)
 	return err

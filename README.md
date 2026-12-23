@@ -180,7 +180,16 @@ Remove a linked worktree identified by exact branch name or path (relative paths
 - Always refuses to remove the main worktree.
 - Always refuses to remove a locked worktree (run `git worktree unlock <path>` first; `--force` does not bypass locks).
 - Refuses to remove a worktree with staged, unstaged, or untracked changes unless `--force` is passed to **force remove** it and discard those changes.
-- Keeps the branch by default. Pass `--delete-branch` to also delete the branch after removing the worktree using `git branch -d` (safe delete only, never `-D`).
+- Keeps the branch by default. Pass `--delete-branch` to also delete it after removing the worktree. It prints `Deleted branch <branch> (was <hash>)`; `git branch <branch> <hash>` restores it.
+
+##### When a branch is deleted
+
+`git-worktui` tries `git branch -d` first. If git refuses, it uses `git branch -D` only when nothing would be lost:
+
+- The branch is **landed**: its content has reached the [base branch](#worktuibase), by a merge, rebase or squash. Detecting squash and rebase merges needs git 2.38 or later.
+- The branch is **empty**: it never had its own commits.
+
+The base branch and its local counterpart are never force-deleted. A branch stays landed if the base branch later edits or **reverts** its content, so to re-apply reverted work from the branch, don't delete it. A branch may read as not landed if your copy of the base branch is out of date (`git fetch`). A branch whose commits cancel each other out reads as landed.
 
 #### `git worktui path <branch>`
 
@@ -257,11 +266,11 @@ Setting any non-empty `NO_COLOR` environment variable (per [no-color.org](https:
 
 ### Remove / Force remove dialog (`d` / `D`)
 
-Displays uncommitted and untracked counts, unpushed commit count against upstream, and whether the branch is merged into the base branch.
+Displays uncommitted and untracked counts, unpushed commit count against upstream, and whether the branch is landed in the base branch or empty.
 
 | Key | Action |
 | --- | --- |
-| `b` / `space` | Toggle deleting the branch (`git branch -d` only; unavailable on detached HEAD) |
+| `b` / `space` | Toggle deleting the branch ([when nothing would be lost](#when-a-branch-is-deleted); unavailable on detached HEAD) |
 | `y` / `enter` | Confirm remove / force remove |
 | `n` / `esc` | Cancel |
 

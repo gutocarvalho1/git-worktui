@@ -548,7 +548,7 @@ func (m Model) handleWorktreeRemoved(msg worktreeRemovedMsg) (tea.Model, tea.Cmd
 
 	label := format.Branch(msg.result.Worktree)
 	if msg.result.BranchDeleted {
-		m.setNotice(fmt.Sprintf("Removed worktree %s and deleted branch", label), false)
+		m.setNotice(fmt.Sprintf("Removed worktree %s and deleted branch (was %s)", label, msg.result.DeletedHead), false)
 	} else {
 		m.setNotice(fmt.Sprintf("Removed worktree %s", label), false)
 	}
