@@ -52,6 +52,12 @@ func TestBranchState(t *testing.T) {
 	advanceMain := func(tr *testrepo.Repo) {
 		tr.CommitFile(tr.Root, "other.txt", "x\n", "Unrelated")
 	}
+	// otherBranch adds a branch holding a commit that main does not have.
+	otherBranch := func(tr *testrepo.Repo) {
+		tr.Git(tr.Root, "switch", "-c", "other")
+		tr.CommitFile(tr.Root, "o.txt", "o\n", "Other work")
+		tr.Git(tr.Root, "switch", "main")
+	}
 
 	tests := []struct {
 		name  string
@@ -73,6 +79,20 @@ func TestBranchState(t *testing.T) {
 			tr.Git(wt, "reset", "--hard", "main")
 		}, empty},
 		{"unmerged commit", commit, neither},
+		{"commits made on another branch, not in base", func(tr *testrepo.Repo, wt string) {
+			otherBranch(tr)
+			tr.Git(wt, "merge", "other")
+		}, neither},
+		{"only a merge commit", func(tr *testrepo.Repo, wt string) {
+			otherBranch(tr)
+			tr.Git(wt, "merge", "--no-ff", "other")
+			tr.Git(tr.Root, "merge", "--no-ff", branch)
+		}, landed},
+		{"only a merge commit from a pull", func(tr *testrepo.Repo, wt string) {
+			otherBranch(tr)
+			tr.Git(wt, "pull", "--no-rebase", "--no-ff", "--no-edit", ".", "other")
+			tr.Git(tr.Root, "merge", "--no-ff", branch)
+		}, landed},
 		{"merge commit", func(tr *testrepo.Repo, wt string) {
 			commit(tr, wt)
 			tr.Git(tr.Root, "merge", "--no-ff", branch)
@@ -166,6 +186,13 @@ func TestBranchState(t *testing.T) {
 			tr.Git(wt, "merge", "main")
 			tr.CommitFile(wt, "f.txt", "one\nthree\n", "Delete two")
 			tr.CommitFile(tr.Root, "f.txt", "one\nmain\nthree\n", "Main change")
+		}, neither},
+		{"renormalizing filter that would hide a change", func(tr *testrepo.Repo, wt string) {
+			tr.CommitFile(wt, "f.txt", "one\ntwo\nthree\nLOCAL\n", "Add a line")
+			tr.CommitFile(tr.Root, "f.txt", "zero\none\ntwo\nthree\n", "Main change")
+			tr.CommitFile(tr.Root, ".gitattributes", "f.txt filter=strip\n", "Attributes")
+			tr.Git(tr.Root, "config", "filter.strip.clean", "grep -v LOCAL")
+			tr.Git(tr.Root, "config", "merge.renormalize", "true")
 		}, neither},
 		{"disabled reflog", func(tr *testrepo.Repo, wt string) {
 			commit(tr, wt)

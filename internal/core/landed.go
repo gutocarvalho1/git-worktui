@@ -159,6 +159,11 @@ func isCommitEntry(message string) bool {
 	if strings.HasSuffix(message, ": fast-forward") {
 		return false
 	}
+	// A merge without conflicts is logged under the command that ran it, such
+	// as "merge other: " or "pull: ".
+	if strings.Contains(message, ": Merge made by ") {
+		return true
+	}
 	for _, prefix := range []string{"commit:", "commit (", "cherry-pick:", "revert:", "am:"} {
 		if strings.HasPrefix(message, prefix) {
 			return true
