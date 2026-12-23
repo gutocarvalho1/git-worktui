@@ -18,6 +18,19 @@ type Commit struct {
 	Time    time.Time
 }
 
+// BaseStatus compares a worktree with the base branch.
+type BaseStatus struct {
+	// Name is the base branch, or "" if there is nothing to compare: there is no
+	// base branch, or the worktree is stale, bare, without commits, or on the
+	// base branch itself.
+	Name   string
+	Ahead  int
+	Behind int
+	// Landed and Empty are as in BranchState. Both are false when detached.
+	Landed bool
+	Empty  bool
+}
+
 // WorktreeStatus combines a worktree's metadata with its computed Git status.
 type WorktreeStatus struct {
 	Worktree
@@ -25,14 +38,18 @@ type WorktreeStatus struct {
 	Unstaged    int
 	Untracked   int
 	HasUpstream bool
-	Ahead       int
-	Behind      int
-	LastCommit  *Commit
-	Err         error
+	// UpstreamGone reports that the upstream branch was deleted.
+	UpstreamGone bool
+	Ahead        int
+	Behind       int
+	Base         BaseStatus
+	LastCommit   *Commit
+	Err          error
 }
 
 // WorktreeStatus inspects a single worktree's working tree status and last commit.
 // Stale, bare, or missing worktrees return zero counts and a nil error.
+// It leaves Base empty: StreamWorktreeStatuses and ListWorktreeStatuses fill it.
 func (r *Repo) WorktreeStatus(ctx context.Context, wt Worktree) WorktreeStatus {
 	ws := WorktreeStatus{Worktree: wt}
 	if wt.Stale || wt.Bare {
@@ -59,6 +76,7 @@ func (r *Repo) WorktreeStatus(ctx context.Context, wt Worktree) WorktreeStatus {
 	ws.Unstaged = st.Unstaged
 	ws.Untracked = st.Untracked
 	ws.HasUpstream = st.HasUpstream
+	ws.UpstreamGone = st.UpstreamGone
 	ws.Ahead = st.Ahead
 	ws.Behind = st.Behind
 
@@ -93,6 +111,9 @@ func (r *Repo) StreamWorktreeStatuses(ctx context.Context, worktrees []Worktree)
 	}
 	close(jobs)
 
+	// Resolved once, so that every row is compared with the same commit.
+	base := sync.OnceValues(func() (baseBranch, error) { return r.resolveBase(ctx) })
+
 	workers := min(len(worktrees), maxStatusWorkers)
 	var wg sync.WaitGroup
 	wg.Add(workers)
@@ -104,6 +125,9 @@ func (r *Repo) StreamWorktreeStatuses(ctx context.Context, worktrees []Worktree)
 					return
 				}
 				ws := r.WorktreeStatus(ctx, wt)
+				if !ws.Stale && !ws.Bare && ws.Err == nil {
+					ws.Base, ws.Err = r.baseStatus(ctx, ws.Worktree, base)
+				}
 				if ctx.Err() != nil {
 					return
 				}
@@ -118,6 +142,48 @@ func (r *Repo) StreamWorktreeStatuses(ctx context.Context, worktrees []Worktree)
 	}()
 
 	return out
+}
+
+// baseStatus compares wt with the base branch.
+func (r *Repo) baseStatus(ctx context.Context, wt Worktree, resolve func() (baseBranch, error)) (BaseStatus, error) {
+	base, err := resolve()
+	if err != nil || base.commit == "" {
+		return BaseStatus{}, err
+	}
+
+	status := BaseStatus{Name: base.name}
+	tip := wt.Head
+	if !wt.Detached {
+		state, err := r.branchState(ctx, wt.Branch, resolve, r.cachedContentWasIn)
+		// state.Base is empty for a branch with no commit.
+		if err != nil || state.Base == "" || state.IsBase {
+			return BaseStatus{}, err
+		}
+		tip = state.Tip
+		status.Landed, status.Empty = state.Landed, state.Empty
+	}
+
+	status.Ahead, status.Behind, err = git.AheadBehind(ctx, r.MainWorktree, base.commit, tip)
+	if err != nil {
+		return BaseStatus{}, err
+	}
+	return status, nil
+}
+
+// cachedContentWasIn is contentWasIn, run once for each pair of commits. The
+// dashboard refreshes often, and the check is slow and writes objects. Only the
+// status list uses it: deleting a branch always checks again.
+func (r *Repo) cachedContentWasIn(ctx context.Context, dir, base, tip string) (bool, error) {
+	key := [2]string{base, tip}
+	if landed, ok := r.mergeChecks.Load(key); ok {
+		return landed.(bool), nil
+	}
+	landed, err := contentWasIn(ctx, dir, base, tip)
+	// A canceled check can look like a conflict, so don't remember it.
+	if err == nil && ctx.Err() == nil {
+		r.mergeChecks.Store(key, landed)
+	}
+	return landed, err
 }
 
 // ListWorktreeStatuses lists all worktrees and collects their statuses concurrently,

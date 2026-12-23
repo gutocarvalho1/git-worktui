@@ -105,7 +105,7 @@ cd "$(git worktui)"
 
 Quitting (`q`, `esc`, or `ctrl+c`) exits `0` without printing anything. If `git worktui` is run without an interactive terminal, it writes an error to `stderr` and exits `1`.
 
-Each row shows the branch (or `(detached)` / `(bare)`), path, working-tree counts (`+N` staged, `~N` unstaged, `?N` untracked, or `clean`), upstream divergence (`↑N` / `↓N`, `up to date`, or `no upstream`), flags (`main`, `locked`, `stale`), and the relative age and subject of the last commit. Status is computed concurrently, filled in asynchronously, and refreshed after every action, on `r`, and every 5 seconds while idle.
+Each row shows the branch (or `(detached)` / `(bare)`), path, working-tree counts (`+N` staged, `~N` unstaged, `?N` untracked, or `clean`), state against the base branch (see [below](#base-column)), upstream divergence (`↑N` / `↓N`, `up to date`, `no upstream`, or `gone` when the upstream branch was deleted), flags (`main`, `locked`, `stale`), and the relative age and subject of the last commit. Status is computed concurrently, filled in asynchronously, and refreshed after every action, on `r`, and every 5 seconds while idle.
 
 ### Shell integration (`shell-init`)
 
@@ -156,9 +156,20 @@ All subcommands are non-interactive and never prompt.
 
 #### `git worktui list [--json]`
 
-List all worktrees for the current repository with their status, upstream divergence, last commit, and flags (`main`, `locked`, `stale`).
+List all worktrees for the current repository with their status, state against the base branch, upstream divergence, last commit, and flags (`main`, `locked`, `stale`).
 
-Pass `--json` for machine-readable output: a JSON array of objects with `path`, `branch`, `head`, `main`, `locked`, `stale`, `staged`, `unstaged`, `untracked`, `ahead`, `behind`, `hasUpstream`, and `lastCommit` (`{"subject", "time"}` in RFC 3339 UTC, or `null`).
+Pass `--json` for machine-readable output: a JSON array of objects with `path`, `branch`, `head`, `main`, `locked`, `stale`, `staged`, `unstaged`, `untracked`, `ahead`, `behind`, `hasUpstream`, `lastCommit` (`{"subject", "time"}` in RFC 3339 UTC, or `null`), `upstreamGone`, `base`, `baseAhead`, `baseBehind`, `landed`, and `empty`. `ahead` and `behind` count against the upstream; `baseAhead` and `baseBehind` count against `base`, the [base branch](#worktuibase). Where the [`BASE` column](#base-column) shows `-`, `base` is `""`, the counts are `0`, and `landed` and `empty` are `false`.
+
+##### `BASE` column
+
+The `BASE` column in `list` and the dashboard compares each worktree with the [base branch](#worktuibase):
+
+- `landed`: the branch's content has reached the base branch.
+- `empty`: the branch never had its own commits.
+- `↑N ↓N`: commits ahead of and behind the base branch, when the branch is neither. A detached worktree always shows counts.
+- `-`: there is nothing to compare: no base branch, the worktree is stale or bare or has no commits, or it is on the base branch itself.
+
+[When a branch is deleted](#when-a-branch-is-deleted) describes `landed` and `empty` in detail. With git older than 2.38, a squash- or rebase-merged branch shows counts.
 
 #### `git worktui new <branch> [--base <ref>] [--path <dir>]`
 

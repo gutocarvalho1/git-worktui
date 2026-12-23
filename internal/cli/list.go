@@ -35,6 +35,13 @@ type jsonWorktree struct {
 	Behind      int         `json:"behind"`
 	HasUpstream bool        `json:"hasUpstream"`
 	LastCommit  *jsonCommit `json:"lastCommit"`
+
+	UpstreamGone bool   `json:"upstreamGone"`
+	Base         string `json:"base"`
+	BaseAhead    int    `json:"baseAhead"`
+	BaseBehind   int    `json:"baseBehind"`
+	Landed       bool   `json:"landed"`
+	Empty        bool   `json:"empty"`
 }
 
 func runList(ctx context.Context, args []string, wd string, stdout, stderr io.Writer) int {
@@ -124,6 +131,13 @@ func writeWorktreeJSON(w io.Writer, statuses []core.WorktreeStatus) error {
 			Behind:      ws.Behind,
 			HasUpstream: ws.HasUpstream,
 			LastCommit:  lc,
+
+			UpstreamGone: ws.UpstreamGone,
+			Base:         ws.Base.Name,
+			BaseAhead:    ws.Base.Ahead,
+			BaseBehind:   ws.Base.Behind,
+			Landed:       ws.Base.Landed,
+			Empty:        ws.Base.Empty,
 		})
 	}
 
@@ -136,18 +150,19 @@ func writeWorktreeJSON(w io.Writer, statuses []core.WorktreeStatus) error {
 func writeWorktreeTable(w io.Writer, statuses []core.WorktreeStatus, now time.Time) error {
 	var buf bytes.Buffer
 	tw := tabwriter.NewWriter(&buf, 0, 0, 2, ' ', 0)
-	if _, err := fmt.Fprintln(tw, "BRANCH\tPATH\tSTATUS\tUPSTREAM\tLAST COMMIT\tFLAGS"); err != nil {
+	if _, err := fmt.Fprintln(tw, "BRANCH\tPATH\tSTATUS\tBASE\tUPSTREAM\tLAST COMMIT\tFLAGS"); err != nil {
 		return err
 	}
 
 	for _, ws := range statuses {
 		branch := format.Branch(ws.Worktree)
 		dirty := format.DirtyStatus(ws)
+		base := format.Base(ws)
 		upstream := format.Upstream(ws)
 		lastCommit := format.LastCommit(ws, now)
 		flags := format.Flags(ws.Worktree)
 
-		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", branch, ws.Path, dirty, upstream, lastCommit, flags); err != nil {
+		if _, err := fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", branch, ws.Path, dirty, base, upstream, lastCommit, flags); err != nil {
 			return err
 		}
 	}

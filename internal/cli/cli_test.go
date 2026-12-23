@@ -87,7 +87,7 @@ func TestRunList_FromMainAndLinkedWorktree(t *testing.T) {
 				t.Fatalf("got %d lines, want 6 (header + 5 worktrees):\n%s", len(lines), out)
 			}
 
-			for _, col := range []string{"BRANCH", "PATH", "STATUS", "UPSTREAM", "LAST COMMIT", "FLAGS"} {
+			for _, col := range []string{"BRANCH", "PATH", "STATUS", "BASE", "UPSTREAM", "LAST COMMIT", "FLAGS"} {
 				if !strings.Contains(lines[0], col) {
 					t.Errorf("header %q missing column %q", lines[0], col)
 				}
@@ -125,6 +125,76 @@ func TestRunList_FromMainAndLinkedWorktree(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRunList_BaseAndGoneUpstream(t *testing.T) {
+	tr := testrepo.New(t)
+	addCLIBareRemote(t, tr, "origin")
+	tr.Git(tr.Root, "push", "origin", "main")
+
+	landed := tr.AddWorktree("wt-landed", "feat/landed")
+	tr.CommitFile(landed, "landed.txt", "a\n", "Landed work")
+	tr.Git(landed, "push", "-u", "origin", "feat/landed")
+	tr.Git(tr.Root, "merge", "--squash", "feat/landed")
+	tr.Git(tr.Root, "commit", "-m", "Squash feat/landed")
+	tr.Git(tr.Root, "push", "origin", "--delete", "feat/landed")
+
+	open := tr.AddWorktree("wt-open", "feat/open")
+	tr.CommitFile(open, "open.txt", "a\n", "Open work")
+	tr.AddWorktree("wt-empty", "feat/empty")
+
+	run := func(args ...string) string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cli.Run(context.Background(), args, tr.Root, &stdout, &stderr); code != cli.ExitOK {
+			t.Fatalf("exit code = %d, want %d (stderr: %s)", code, cli.ExitOK, stderr.String())
+		}
+		return stdout.String()
+	}
+
+	table := run("list")
+	for branch, want := range map[string][]string{
+		"main ":       {" - "},
+		"feat/landed": {" landed ", " gone "},
+		"feat/open":   {" ↑1 ↓0 ", " no upstream "},
+		"feat/empty":  {" empty "},
+	} {
+		var row string
+		for _, line := range strings.Split(table, "\n") {
+			if strings.HasPrefix(line, branch) {
+				row = line
+			}
+		}
+		for _, cell := range want {
+			if !strings.Contains(row, cell) {
+				t.Errorf("row of %q = %q, want %q in it\n%s", branch, row, cell, table)
+			}
+		}
+	}
+
+	var entries []struct {
+		Branch       string `json:"branch"`
+		Ahead        int    `json:"ahead"`
+		HasUpstream  bool   `json:"hasUpstream"`
+		UpstreamGone bool   `json:"upstreamGone"`
+		Base         string `json:"base"`
+		BaseAhead    int    `json:"baseAhead"`
+		BaseBehind   int    `json:"baseBehind"`
+		Landed       bool   `json:"landed"`
+		Empty        bool   `json:"empty"`
+	}
+	if err := json.Unmarshal([]byte(run("list", "--json")), &entries); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	for _, e := range entries {
+		if e.Branch != "feat/landed" {
+			continue
+		}
+		if !e.UpstreamGone || e.HasUpstream || e.Ahead != 0 || e.Base != "main" ||
+			e.BaseAhead != 1 || e.BaseBehind != 1 || !e.Landed || e.Empty {
+			t.Errorf("unexpected landed JSON entry: %+v", e)
+		}
 	}
 }
 
@@ -254,6 +324,7 @@ func TestRunList_JSON(t *testing.T) {
 			"path", "branch", "head", "main", "locked", "stale",
 			"staged", "unstaged", "untracked",
 			"ahead", "behind", "hasUpstream", "lastCommit",
+			"upstreamGone", "base", "baseAhead", "baseBehind", "landed", "empty",
 		}
 		for i, item := range rawItems {
 			if len(item) != len(wantKeys) {

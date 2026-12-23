@@ -827,9 +827,9 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 	})
 
 	t.Run("medium terminal drops commit subject first while keeping commit age, path, and status markers", func(t *testing.T) {
-		mMed, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 68, Height: 20})
+		mMed, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 74, Height: 20})
 		out := mMed.View().Content
-		assertLinesFitWidth(t, out, 68)
+		assertLinesFitWidth(t, out, 74)
 		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "Initial commit"} {
 			if strings.Contains(out, drop) {
 				t.Errorf("medium view should drop commit subject %q first:\n%s", drop, out)
@@ -847,9 +847,9 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 	})
 
 	t.Run("narrow terminal drops path next while preserving commit age, branch, and status markers", func(t *testing.T) {
-		mNarrow, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 52, Height: 20})
+		mNarrow, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 58, Height: 20})
 		out := mNarrow.View().Content
-		assertLinesFitWidth(t, out, 52)
+		assertLinesFitWidth(t, out, 58)
 		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "PATH", "/repos/project", "feat-auth"} {
 			if strings.Contains(out, drop) {
 				t.Errorf("narrow view should drop %q:\n%s", drop, out)
@@ -867,9 +867,9 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 	})
 
 	t.Run("compact terminal drops commit age next while preserving branch and all status markers", func(t *testing.T) {
-		mCompact, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 44, Height: 20})
+		mCompact, _ := updateModel(t, m, tea.WindowSizeMsg{Width: 50, Height: 20})
 		out := mCompact.View().Content
-		assertLinesFitWidth(t, out, 44)
+		assertLinesFitWidth(t, out, 50)
 		for _, drop := range []string{"LAST COMMIT", "Implement OAuth", "PATH", "/repos/project", "AGE", "2h ago", "3d ago"} {
 			if strings.Contains(out, drop) {
 				t.Errorf("compact view should drop %q:\n%s", drop, out)
@@ -895,6 +895,44 @@ func TestModel_NarrowTerminalDropsColumnsInOrder(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestModel_BaseColumn(t *testing.T) {
+	now := time.Date(2026, 12, 21, 18, 0, 0, 0, time.UTC)
+	commit := &core.Commit{Subject: "Initial commit", Time: now.Add(-2 * time.Hour)}
+	row := func(branch string, base core.BaseStatus) core.WorktreeStatus {
+		return core.WorktreeStatus{
+			Worktree:   core.Worktree{Path: "/repos/project.worktrees/" + branch, Branch: branch},
+			Base:       base,
+			LastCommit: commit,
+		}
+	}
+	statuses := []core.WorktreeStatus{
+		row("main", core.BaseStatus{}),
+		row("landed-one", core.BaseStatus{Name: "main", Ahead: 1, Behind: 2, Landed: true}),
+		row("empty-one", core.BaseStatus{Name: "main", Behind: 3, Empty: true}),
+		row("open-one", core.BaseStatus{Name: "main", Ahead: 4, Behind: 5}),
+	}
+	statuses[1].UpstreamGone = true
+	var wts []core.Worktree
+	for _, ws := range statuses {
+		wts = append(wts, ws.Worktree)
+	}
+
+	m := tui.NewModel(context.Background(), staticSource(wts, statuses...), tui.WithNow(func() time.Time { return now }), tui.WithNoColor(true))
+	m = loadInitial(t, m)
+
+	// From every column down to none of the path and last commit.
+	for _, width := range []int{130, 76, 60, 44} {
+		m, _ := updateModel(t, m, tea.WindowSizeMsg{Width: width, Height: 20})
+		out := m.View().Content
+		assertLinesFitWidth(t, out, width)
+		for _, want := range []string{"BASE", "landed", "empty", "↑4 ↓5", "gone"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("width %d: view missing %q:\n%s", width, want, out)
+			}
+		}
+	}
 }
 
 func TestModel_NoColorPlainRenderingAndEnvNormalization(t *testing.T) {

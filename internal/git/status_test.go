@@ -89,16 +89,20 @@ func TestParseStatus_EntryTypesAndEdgeCases(t *testing.T) {
 			},
 		},
 		{
-			name: "gone upstream without branch.ab reports no upstream",
+			name: "upstream without branch.ab is gone",
 			raw: "" +
 				"# branch.oid 3333333333333333333333333333333333333333\n" +
 				"# branch.head feat/gone\n" +
 				"# branch.upstream origin/feat/gone\n",
-			want: git.Status{
-				HasUpstream: false,
-				Ahead:       0,
-				Behind:      0,
-			},
+			want: git.Status{UpstreamGone: true},
+		},
+		{
+			name: "upstream of an unborn branch is not gone",
+			raw: "" +
+				"# branch.oid (initial)\n" +
+				"# branch.head main\n" +
+				"# branch.upstream origin/main\n",
+			want: git.Status{},
 		},
 		{
 			name: "empty output",
@@ -277,7 +281,7 @@ func TestGetStatusAndLastCommit_RealRepo(t *testing.T) {
 		}
 	})
 
-	t.Run("gone upstream after remote delete and fetch --prune reports no upstream", func(t *testing.T) {
+	t.Run("gone upstream after remote delete and fetch --prune reports gone", func(t *testing.T) {
 		tr := testrepo.New(t)
 		tr.AddBareRemote("origin")
 		tr.Git(tr.Root, "push", "-u", "origin", "main")
@@ -300,8 +304,8 @@ func TestGetStatusAndLastCommit_RealRepo(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GetStatus(after prune): %v", err)
 		}
-		if after.HasUpstream || after.Ahead != 0 || after.Behind != 0 {
-			t.Errorf("GetStatus(gone upstream) = %+v, want HasUpstream=false Ahead=0 Behind=0", after)
+		if !after.UpstreamGone || after.HasUpstream || after.Ahead != 0 || after.Behind != 0 {
+			t.Errorf("GetStatus(gone upstream) = %+v, want only UpstreamGone", after)
 		}
 	})
 

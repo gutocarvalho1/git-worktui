@@ -16,8 +16,11 @@ type Status struct {
 	Unstaged    int
 	Untracked   int
 	HasUpstream bool
-	Ahead       int
-	Behind      int
+	// UpstreamGone reports that an upstream is configured but its branch no
+	// longer exists.
+	UpstreamGone bool
+	Ahead        int
+	Behind       int
 }
 
 // Commit holds the subject and UTC timestamp of a Git commit.
@@ -93,6 +96,7 @@ func ParseStatus(output string) (Status, error) {
 	}
 
 	var status Status
+	var upstreamConfigured, unborn bool
 
 	for _, line := range strings.Split(normalized, "\n") {
 		if line == "" {
@@ -101,6 +105,8 @@ func ParseStatus(output string) (Status, error) {
 
 		switch {
 		case strings.HasPrefix(line, "# "):
+			upstreamConfigured = upstreamConfigured || strings.HasPrefix(line, "# branch.upstream ")
+			unborn = unborn || line == "# branch.oid (initial)"
 			if err := parseStatusHeader(line, &status); err != nil {
 				return Status{}, err
 			}
@@ -129,6 +135,10 @@ func ParseStatus(output string) (Status, error) {
 		}
 	}
 
+	// git omits "# branch.ab" when the upstream branch is gone. Before the first
+	// commit it may also be missing because the upstream never existed.
+	status.UpstreamGone = upstreamConfigured && !status.HasUpstream && !unborn
+
 	return status, nil
 }
 
@@ -141,8 +151,7 @@ func parseXY(line string) (string, error) {
 }
 
 func parseStatusHeader(line string, status *Status) error {
-	// Only "# branch.ab" indicates an active (non-gone) upstream ref; git emits
-	// "# branch.upstream" without "# branch.ab" when the upstream was pruned.
+	// Only "# branch.ab" indicates an active (non-gone) upstream ref.
 	if strings.HasPrefix(line, "# branch.ab ") {
 		rest := strings.TrimPrefix(line, "# branch.ab ")
 		fields := strings.Fields(rest)

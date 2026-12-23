@@ -58,6 +58,7 @@ type rowCells struct {
 	branch    string
 	path      string
 	status    string
+	base      string
 	upstream  string
 	flags     string
 	commitAge string
@@ -73,6 +74,7 @@ type tableLayout struct {
 	branchW           int
 	pathW             int
 	statusW           int
+	baseW             int
 	upstreamW         int
 	flagsW            int
 	commitW           int
@@ -175,6 +177,7 @@ func (m Model) renderList() string {
 				branch:    sanitizeCell(format.Branch(r.status.Worktree)),
 				path:      sanitizeCell(r.status.Path),
 				status:    sanitizeCell(formatDirtyStatus(r)),
+				base:      sanitizeCell(formatBase(r)),
 				upstream:  sanitizeCell(formatUpstream(r)),
 				flags:     sanitizeCell(format.Flags(r.status.Worktree)),
 				commitAge: sanitizeCell(formatCommitAge(r, now)),
@@ -290,12 +293,14 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 	natBranch := lipgloss.Width("BRANCH")
 	natPath := lipgloss.Width("PATH")
 	natStatus := lipgloss.Width("STATUS")
+	natBase := lipgloss.Width("BASE")
 	natUpstream := lipgloss.Width("UPSTREAM")
 	natFlags := 0
 	natCommitAge := lipgloss.Width("AGE")
 	natCommit := lipgloss.Width("LAST COMMIT")
 
 	minStatus := 4
+	minBase := 5
 	minUpstream := 5
 	hasFlags := false
 
@@ -303,6 +308,7 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		natBranch = max(natBranch, lipgloss.Width(c.branch))
 		natPath = max(natPath, lipgloss.Width(c.path))
 		natStatus = max(natStatus, lipgloss.Width(c.status))
+		natBase = max(natBase, lipgloss.Width(c.base))
 		natUpstream = max(natUpstream, lipgloss.Width(c.upstream))
 		natCommitAge = max(natCommitAge, lipgloss.Width(c.commitAge))
 		natCommit = max(natCommit, lipgloss.Width(c.commit))
@@ -314,16 +320,20 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		if c.row.hasCriticalStatus() {
 			minStatus = max(minStatus, lipgloss.Width(c.status))
 		}
+		if c.row.status.Base.Name != "" {
+			minBase = max(minBase, lipgloss.Width(c.base))
+		}
 		if c.row.hasUpstreamDivergence() {
 			minUpstream = max(minUpstream, lipgloss.Width(c.upstream))
 		}
 	}
 	minStatus = min(minStatus, natStatus)
+	minBase = min(minBase, natBase)
 	minUpstream = min(minUpstream, natUpstream)
 	minFlags := natFlags
 
 	gap := 2
-	fixedMarkersW := natStatus + gap + natUpstream
+	fixedMarkersW := natStatus + gap + natBase + gap + natUpstream
 	if hasFlags {
 		fixedMarkersW += gap + natFlags
 	}
@@ -343,6 +353,7 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 			branchW:           branchCap,
 			pathW:             minPathWidth,
 			statusW:           natStatus,
+			baseW:             natBase,
 			upstreamW:         natUpstream,
 			flagsW:            natFlags,
 			commitW:           minCommitWithSubject,
@@ -372,6 +383,7 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 			branchW:       branchCap,
 			pathW:         minPathWidth,
 			statusW:       natStatus,
+			baseW:         natBase,
 			upstreamW:     natUpstream,
 			flagsW:        natFlags,
 			commitW:       natCommitAge,
@@ -395,6 +407,7 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 			showFlags:     hasFlags,
 			branchW:       branchCap,
 			statusW:       natStatus,
+			baseW:         natBase,
 			upstreamW:     natUpstream,
 			flagsW:        natFlags,
 			commitW:       natCommitAge,
@@ -405,30 +418,32 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		return l
 	}
 
-	// Tier 4: Drop commit age as well; keep BRANCH + STATUS + UPSTREAM (+ FLAGS).
+	// Tier 4: Drop commit age as well; keep BRANCH + STATUS + BASE + UPSTREAM
+	// (+ FLAGS).
 	l := tableLayout{
 		gap:       gap,
 		showFlags: hasFlags,
 		branchW:   natBranch,
 		statusW:   natStatus,
+		baseW:     natBase,
 		upstreamW: natUpstream,
 		flagsW:    natFlags,
 	}
 
-	numCols := 3
+	numCols := 4
 	if hasFlags {
-		numCols = 4
+		numCols = 5
 	}
 
 	// If natural widths fit with gap=2, we're done.
-	totalNatural := prefixWidth + l.branchW + l.statusW + l.upstreamW + l.flagsW + gap*(numCols-1)
+	totalNatural := prefixWidth + l.branchW + l.statusW + l.baseW + l.upstreamW + l.flagsW + gap*(numCols-1)
 	if totalNatural <= width {
 		return l
 	}
 
 	// Try shrinking only Branch down to minBranchWidth while keeping gap=2 and full markers.
 	availGap2 := width - prefixWidth - gap*(numCols-1)
-	markersNat := natStatus + natUpstream + natFlags
+	markersNat := natStatus + natBase + natUpstream + natFlags
 	if availGap2-markersNat >= min(natBranch, minBranchWidth) {
 		l.branchW = availGap2 - markersNat
 		return l
@@ -439,14 +454,19 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 	avail := max(0, width-prefixWidth-l.gap*(numCols-1))
 	l.branchW = min(natBranch, minBranchWidth)
 	l.statusW = minStatus
+	l.baseW = minBase
 	l.upstreamW = minUpstream
 	l.flagsW = minFlags
 
-	used := l.branchW + l.statusW + l.upstreamW + l.flagsW
+	used := l.branchW + l.statusW + l.baseW + l.upstreamW + l.flagsW
 	if used <= avail {
 		extra := avail - used
 		add := min(extra, natBranch-l.branchW)
 		l.branchW += add
+		extra -= add
+
+		add = min(extra, natBase-l.baseW)
+		l.baseW += add
 		extra -= add
 
 		add = min(extra, natUpstream-l.upstreamW)
@@ -473,10 +493,12 @@ func computeTableLayout(cells []rowCells, width int) tableLayout {
 		excess -= d
 	}
 	shrink(&l.branchW, 4)
+	shrink(&l.baseW, 4)
 	shrink(&l.upstreamW, 4)
 	shrink(&l.statusW, 4)
 	shrink(&l.flagsW, 4)
 	shrink(&l.branchW, 1)
+	shrink(&l.baseW, 1)
 	shrink(&l.upstreamW, 1)
 	shrink(&l.statusW, 1)
 	shrink(&l.flagsW, 1)
@@ -493,6 +515,7 @@ func renderHeaderRow(l tableLayout, th theme) string {
 	}
 	cols = append(cols,
 		padRight(truncateRight("STATUS", l.statusW), l.statusW),
+		padRight(truncateRight("BASE", l.baseW), l.baseW),
 		padRight(truncateRight("UPSTREAM", l.upstreamW), l.upstreamW),
 	)
 	if l.showFlags {
@@ -529,6 +552,9 @@ func renderDataRow(c rowCells, selected bool, l tableLayout, th theme) string {
 	statusRaw := padRight(truncateRight(c.status, l.statusW), l.statusW)
 	cols = append(cols, styleDirtyStatus(c.row, statusRaw, th))
 
+	baseRaw := padRight(truncateRight(c.base, l.baseW), l.baseW)
+	cols = append(cols, styleBase(c.row, baseRaw, th))
+
 	upstreamRaw := padRight(truncateRight(c.upstream, l.upstreamW), l.upstreamW)
 	cols = append(cols, styleUpstream(c.row, upstreamRaw, th))
 
@@ -559,6 +585,20 @@ func styleDirtyStatus(r worktreeRow, padded string, th theme) string {
 		return th.dirty.Render(padded)
 	default:
 		return th.clean.Render(padded)
+	}
+}
+
+func styleBase(r worktreeRow, padded string, th theme) string {
+	base := r.status.Base
+	switch {
+	case r.status.Stale || r.status.Bare || !r.statusLoaded || r.status.Err != nil || base.Name == "":
+		return th.muted.Render(padded)
+	case base.Landed:
+		return th.clean.Render(padded)
+	case !base.Empty && base.Ahead > 0:
+		return th.ahead.Render(padded)
+	default:
+		return th.muted.Render(padded)
 	}
 }
 
@@ -663,6 +703,17 @@ func formatDirtyStatus(r worktreeRow) string {
 		return "…"
 	}
 	return format.DirtyStatus(ws)
+}
+
+func formatBase(r worktreeRow) string {
+	ws := r.status
+	if ws.Stale || ws.Bare {
+		return "-"
+	}
+	if !r.statusLoaded {
+		return "…"
+	}
+	return format.Base(ws)
 }
 
 func formatUpstream(r worktreeRow) string {
