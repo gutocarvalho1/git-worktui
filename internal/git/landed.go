@@ -65,6 +65,22 @@ func MergeBase(ctx context.Context, dir, a, b string) (string, error) {
 	return strings.TrimSpace(out), nil
 }
 
+// AheadBehind returns how many commits tip has that base lacks, and how many
+// base has that tip lacks.
+func AheadBehind(ctx context.Context, dir, base, tip string) (ahead, behind int, err error) {
+	out, err := Run(ctx, dir, "rev-list", "--left-right", "--count", base+"..."+tip, "--")
+	if err != nil {
+		return 0, 0, err
+	}
+	left, right, _ := strings.Cut(strings.TrimSpace(out), "\t")
+	behind, errBehind := strconv.Atoi(left)
+	ahead, errAhead := strconv.Atoi(right)
+	if errBehind != nil || errAhead != nil {
+		return 0, 0, fmt.Errorf("unrecognized git rev-list output: %q", strings.TrimSpace(out))
+	}
+	return ahead, behind, nil
+}
+
 // ContentWasIn reports whether branch's changes have been in base: whether
 // merging branch would have changed nothing, either at base's tip or at any
 // commit on base's first-parent history since they forked. Looking back finds

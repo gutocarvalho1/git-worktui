@@ -9,8 +9,22 @@ import (
 	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
 
-// gitVersion is a variable so tests can stand in for an older git.
-var gitVersion = git.Version
+// gitVersion and contentWasIn are variables so tests can stand in for an older
+// git and count merge checks.
+var (
+	gitVersion   = git.Version
+	contentWasIn = git.ContentWasIn
+)
+
+// contentCheck reports whether branch's changes have been in base.
+type contentCheck func(ctx context.Context, dir, base, branch string) (bool, error)
+
+// baseBranch is the resolved base branch. The zero value means there is none.
+type baseBranch struct {
+	name   string // as resolved, such as "origin/main"
+	commit string
+	local  string // the local branch that is the base or its counterpart, if any
+}
 
 // BranchState describes a local branch relative to the base branch.
 type BranchState struct {
@@ -38,6 +52,11 @@ func (s BranchState) NothingToLose() bool {
 // A branch with no commit, or a repository with no base branch, yields a state
 // that is neither.
 func (r *Repo) BranchState(ctx context.Context, branch string) (BranchState, error) {
+	resolve := func() (baseBranch, error) { return r.resolveBase(ctx) }
+	return r.branchState(ctx, branch, resolve, contentWasIn)
+}
+
+func (r *Repo) branchState(ctx context.Context, branch string, resolve func() (baseBranch, error), check contentCheck) (BranchState, error) {
 	var state BranchState
 	dir := r.MainWorktree
 	ref := "refs/heads/" + branch
@@ -50,24 +69,17 @@ func (r *Repo) BranchState(ctx context.Context, branch string) (BranchState, err
 		return BranchState{}, err
 	}
 
-	base, err := r.ResolveBaseBranch(ctx, "")
-	if err != nil {
-		if errors.Is(err, ErrNoBaseBranch) {
-			return state, nil
-		}
-		return BranchState{}, err
-	}
-	exists, err = git.RefResolvesToCommit(ctx, dir, base)
-	if err != nil || !exists {
+	base, err := resolve()
+	if err != nil || base.commit == "" {
 		return state, err
 	}
-	state.Base = base
+	state.Base = base.name
 
-	if state.IsBase, err = r.isBaseBranch(ctx, branch, base); err != nil || state.IsBase {
-		return state, err
+	if state.IsBase = branch == base.local; state.IsBase {
+		return state, nil
 	}
 
-	merged, err := git.IsAncestor(ctx, dir, state.Tip, base)
+	merged, err := git.IsAncestor(ctx, dir, state.Tip, base.commit)
 	if err != nil {
 		return BranchState{}, err
 	}
@@ -89,7 +101,7 @@ func (r *Repo) BranchState(ctx context.Context, branch string) (BranchState, err
 		state.SquashUnchecked = true
 		return state, nil
 	}
-	landed, err := git.ContentWasIn(ctx, dir, base, state.Tip)
+	landed, err := check(ctx, dir, base.commit, state.Tip)
 	if ctx.Err() != nil {
 		return BranchState{}, ctx.Err()
 	}
@@ -98,27 +110,56 @@ func (r *Repo) BranchState(ctx context.Context, branch string) (BranchState, err
 	return state, nil
 }
 
-// isBaseBranch reports whether branch is base itself or, when base is a
-// remote-tracking branch, the local branch of the same name.
-func (r *Repo) isBaseBranch(ctx context.Context, branch, base string) (bool, error) {
+// resolveBase resolves the base branch to its commit. A missing base branch is
+// not an error.
+func (r *Repo) resolveBase(ctx context.Context) (baseBranch, error) {
+	dir := r.MainWorktree
+
+	name, err := r.ResolveBaseBranch(ctx, "")
+	if err != nil {
+		if errors.Is(err, ErrNoBaseBranch) {
+			return baseBranch{}, nil
+		}
+		return baseBranch{}, err
+	}
+	exists, err := git.RefResolvesToCommit(ctx, dir, name)
+	if err != nil || !exists {
+		return baseBranch{}, err
+	}
+
+	base := baseBranch{name: name}
+	if base.commit, err = git.ResolveRef(ctx, dir, name+"^{commit}"); err != nil {
+		return baseBranch{}, err
+	}
+	if base.local, err = r.localBaseBranch(ctx, name); err != nil {
+		return baseBranch{}, err
+	}
+	return base, nil
+}
+
+// localBaseBranch returns the local branch that is base itself or, when base is
+// a remote-tracking branch, the local branch of the same name.
+func (r *Repo) localBaseBranch(ctx context.Context, base string) (string, error) {
 	full, err := git.SymbolicFullName(ctx, r.MainWorktree, base)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	if name, ok := strings.CutPrefix(full, "refs/heads/"); ok {
-		return name == branch, nil
+		return name, nil
 	}
 	if !strings.HasPrefix(full, "refs/remotes/") {
-		return false, nil
+		return "", nil
 	}
 
 	_, remotes, err := git.ListBranches(ctx, r.MainWorktree)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return slices.ContainsFunc(remotes, func(b git.BranchRef) bool {
-		return b.FullRef == full && b.Name == branch
-	}), nil
+	i := slices.IndexFunc(remotes, func(b git.BranchRef) bool { return b.FullRef == full })
+	if i < 0 {
+		return "", nil
+	}
+	return remotes[i].Name, nil
 }
 
 // hasOwnCommits reports whether the reflog of ref shows commits made on the

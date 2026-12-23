@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"path/filepath"
+	"sync"
 
 	"github.com/gutocarvalho1/git-worktui/internal/git"
 )
@@ -15,6 +16,10 @@ type Repo struct {
 	WorktreeRoot string
 	MainWorktree string
 	CommonDir    string
+
+	// mergeChecks remembers, for the status list, the result of each merge
+	// check by base and branch commit.
+	mergeChecks sync.Map
 }
 
 // Worktree describes a single worktree belonging to a repository.

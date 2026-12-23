@@ -51,10 +51,13 @@ func DirtyStatus(ws core.WorktreeStatus) string {
 	return DirtyCounts(ws.Staged, ws.Unstaged, ws.Untracked)
 }
 
-// Upstream formats ahead/behind tracking status or "no upstream".
+// Upstream formats ahead/behind tracking status, "gone" or "no upstream".
 func Upstream(ws core.WorktreeStatus) string {
 	if ws.Stale || ws.Bare || ws.Err != nil {
 		return "-"
+	}
+	if ws.UpstreamGone {
+		return "gone"
 	}
 	if !ws.HasUpstream {
 		return "no upstream"
@@ -71,6 +74,20 @@ func Upstream(ws core.WorktreeStatus) string {
 		parts = append(parts, fmt.Sprintf("↓%d", ws.Behind))
 	}
 	return strings.Join(parts, " ")
+}
+
+// Base formats a worktree's state against the base branch.
+func Base(ws core.WorktreeStatus) string {
+	switch {
+	case ws.Stale || ws.Bare || ws.Err != nil || ws.Base.Name == "":
+		return "-"
+	case ws.Base.Landed:
+		return "landed"
+	case ws.Base.Empty:
+		return "empty"
+	default:
+		return fmt.Sprintf("↑%d ↓%d", ws.Base.Ahead, ws.Base.Behind)
+	}
 }
 
 // RelativeAge formats the elapsed time between t and now as a compact relative age.
