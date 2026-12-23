@@ -144,8 +144,8 @@ func TestInspectRemove(t *testing.T) {
 		if info.HasUpstream || info.Unpushed != 0 {
 			t.Errorf("clean upstream = (%v, %d), want (false, 0)", info.HasUpstream, info.Unpushed)
 		}
-		if !info.HasBaseBranch || info.BaseBranch != "main" || !info.MergedIntoBase {
-			t.Errorf("clean base = (has=%v, branch=%q, merged=%v), want (true, main, true)", info.HasBaseBranch, info.BaseBranch, info.MergedIntoBase)
+		if info.Branch.Base != "main" || !info.Branch.Empty {
+			t.Errorf("clean branch state = %+v, want empty against main", info.Branch)
 		}
 
 		// Dirty unpushed unmerged worktree.
@@ -163,8 +163,8 @@ func TestInspectRemove(t *testing.T) {
 		if !info.HasUpstream || info.Unpushed != 2 {
 			t.Errorf("dirty upstream = (has=%v, unpushed=%d), want (true, 2)", info.HasUpstream, info.Unpushed)
 		}
-		if !info.HasBaseBranch || info.BaseBranch != "main" || info.MergedIntoBase {
-			t.Errorf("dirty base = (has=%v, branch=%q, merged=%v), want (true, main, false)", info.HasBaseBranch, info.BaseBranch, info.MergedIntoBase)
+		if info.Branch.Base != "main" || info.Branch.NothingToLose() {
+			t.Errorf("dirty branch state = %+v, want unlanded against main", info.Branch)
 		}
 
 		// Push and merge feat/dirty into main -> Unpushed becomes 0, MergedIntoBase becomes true.
@@ -177,8 +177,8 @@ func TestInspectRemove(t *testing.T) {
 		if !info.HasUpstream || info.Unpushed != 0 {
 			t.Errorf("after push upstream = (has=%v, unpushed=%d), want (true, 0)", info.HasUpstream, info.Unpushed)
 		}
-		if !info.HasBaseBranch || !info.MergedIntoBase {
-			t.Errorf("after merge base = (has=%v, merged=%v), want (true, true)", info.HasBaseBranch, info.MergedIntoBase)
+		if !info.Branch.Landed {
+			t.Errorf("after merge state = %+v, want landed", info.Branch)
 		}
 
 		// Main and locked worktree metadata preserved.
@@ -228,8 +228,8 @@ func TestInspectRemove(t *testing.T) {
 		if err != nil {
 			t.Fatalf("InspectRemove: %v", err)
 		}
-		if !info.HasBaseBranch || info.BaseBranch != "develop" || !info.MergedIntoBase {
-			t.Errorf("base = (has=%v, branch=%q, merged=%v), want (true, develop, true)", info.HasBaseBranch, info.BaseBranch, info.MergedIntoBase)
+		if info.Branch.Base != "develop" || !info.Branch.NothingToLose() {
+			t.Errorf("state = %+v, want nothing to lose against develop", info.Branch)
 		}
 	})
 
@@ -251,7 +251,7 @@ func TestInspectRemove(t *testing.T) {
 		if err != nil {
 			t.Fatalf("InspectRemove(detached): %v", err)
 		}
-		if !info.Worktree.Detached || info.Untracked != 1 || info.HasBaseBranch || info.MergedIntoBase {
+		if !info.Worktree.Detached || info.Untracked != 1 || info.Branch != (core.BranchState{}) {
 			t.Errorf("detached info = %+v, want detached=true untracked=1 hasBase=false merged=false", info)
 		}
 
@@ -271,8 +271,8 @@ func TestInspectRemove(t *testing.T) {
 		if err != nil {
 			t.Fatalf("InspectRemove(no-base): %v", err)
 		}
-		if info.HasBaseBranch || info.MergedIntoBase || info.BaseBranch != "" {
-			t.Errorf("no-base info = (has=%v, branch=%q, merged=%v), want (false, \"\", false)", info.HasBaseBranch, info.BaseBranch, info.MergedIntoBase)
+		if info.Branch.Base != "" || info.Branch.NothingToLose() {
+			t.Errorf("no-base state = %+v, want none", info.Branch)
 		}
 
 		// Unborn HEAD repository.
@@ -290,7 +290,7 @@ func TestInspectRemove(t *testing.T) {
 		if err != nil {
 			t.Fatalf("InspectRemove(unborn): %v", err)
 		}
-		if info.Untracked != 1 || info.HasBaseBranch || info.MergedIntoBase {
+		if info.Untracked != 1 || info.Branch != (core.BranchState{}) {
 			t.Errorf("unborn info = %+v, want untracked=1 hasBase=false merged=false", info)
 		}
 	})

@@ -560,12 +560,10 @@ func TestModel_Remove_CleanConfirmToggleDeleteBranchAndBranchDeleteError(t *test
 			},
 			inspectRmFn: func(_ context.Context, wt core.Worktree) (core.RemoveInfo, error) {
 				return core.RemoveInfo{
-					Worktree:       wt,
-					HasUpstream:    true,
-					Unpushed:       2,
-					BaseBranch:     "main",
-					HasBaseBranch:  true,
-					MergedIntoBase: false,
+					Worktree:    wt,
+					HasUpstream: true,
+					Unpushed:    2,
+					Branch:      core.BranchState{Base: "main"},
 				}, nil
 			},
 			removeFn: func(_ context.Context, opts core.RemoveOptions) (core.RemoveResult, error) {
@@ -576,6 +574,7 @@ func TestModel_Remove_CleanConfirmToggleDeleteBranchAndBranchDeleteError(t *test
 					Worktree:        wts[1],
 					WorktreeRemoved: true,
 					BranchDeleted:   opts.DeleteBranch,
+					DeletedHead:     "abc1234",
 				}, nil
 			},
 		}
@@ -598,9 +597,9 @@ func TestModel_Remove_CleanConfirmToggleDeleteBranchAndBranchDeleteError(t *test
 			"Uncommitted: 0",
 			"Untracked: 0",
 			"2 unpushed",
-			"not merged into main",
+			"not landed in main",
+			"(only if git considers it merged)",
 			"[ ]",
-			"-d",
 		} {
 			if !strings.Contains(normView, want) {
 				t.Errorf("remove dialog missing %q:\n%s", want, view)
@@ -711,7 +710,7 @@ func TestModel_Remove_CleanConfirmToggleDeleteBranchAndBranchDeleteError(t *test
 				return ch
 			},
 			inspectRmFn: func(_ context.Context, wt core.Worktree) (core.RemoveInfo, error) {
-				return core.RemoveInfo{Worktree: wt, BaseBranch: "main", HasBaseBranch: true, MergedIntoBase: false}, nil
+				return core.RemoveInfo{Worktree: wt, Branch: core.BranchState{Base: "main"}}, nil
 			},
 			removeFn: func(_ context.Context, opts core.RemoveOptions) (core.RemoveResult, error) {
 				removed = true
@@ -774,14 +773,12 @@ func TestModel_ForceRemove_SeparateConfirmationAndIdleSuppression(t *testing.T) 
 		},
 		inspectRmFn: func(_ context.Context, wt core.Worktree) (core.RemoveInfo, error) {
 			return core.RemoveInfo{
-				Worktree:       wt,
-				Staged:         1,
-				Unstaged:       2,
-				Untracked:      3,
-				HasUpstream:    false,
-				BaseBranch:     "main",
-				HasBaseBranch:  true,
-				MergedIntoBase: true,
+				Worktree:    wt,
+				Staged:      1,
+				Unstaged:    2,
+				Untracked:   3,
+				HasUpstream: false,
+				Branch:      core.BranchState{Base: "main", Landed: true},
 			}, nil
 		},
 		removeFn: func(_ context.Context, opts core.RemoveOptions) (core.RemoveResult, error) {
@@ -813,7 +810,7 @@ func TestModel_ForceRemove_SeparateConfirmationAndIdleSuppression(t *testing.T) 
 		"Uncommitted: 3 (1 staged, 2 unstaged)",
 		"Untracked: 3",
 		"no upstream",
-		"merged into main",
+		"landed in main",
 	} {
 		if !strings.Contains(normView, want) {
 			t.Errorf("force remove dialog missing %q:\n%s", want, view)

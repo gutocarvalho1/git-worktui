@@ -81,19 +81,20 @@ type RemoveResult struct {
 	Worktree        Worktree
 	WorktreeRemoved bool
 	BranchDeleted   bool
+	// DeletedHead is the abbreviated commit the deleted branch pointed at.
+	DeletedHead string
 }
 
 // RemoveInfo holds the facts needed to guard or present a worktree removal.
 type RemoveInfo struct {
-	Worktree       Worktree
-	Staged         int
-	Unstaged       int
-	Untracked      int
-	HasUpstream    bool
-	Unpushed       int
-	BaseBranch     string
-	HasBaseBranch  bool
-	MergedIntoBase bool
+	Worktree    Worktree
+	Staged      int
+	Unstaged    int
+	Untracked   int
+	HasUpstream bool
+	Unpushed    int
+	// Branch is the branch's state against the base branch.
+	Branch BranchState
 }
 
 // Dirty reports whether the worktree has any staged, unstaged, or untracked changes.
@@ -136,9 +137,9 @@ func (r *Repo) FindWorktree(ctx context.Context, target, wd string) (Worktree, e
 	return Worktree{}, fmt.Errorf("%w: %s", ErrWorktreeNotFound, target)
 }
 
-// InspectRemove gathers working tree counts, unpushed commit count, and base-branch
-// merge status for wt. If wt is detached/unborn or no base branch can be resolved,
-// HasBaseBranch and MergedIntoBase are false without returning an error.
+// InspectRemove gathers working tree counts, unpushed commit count, and the
+// branch's state against the base branch. A detached or unborn wt, or a
+// repository with no base branch, is neither landed nor empty, without error.
 func (r *Repo) InspectRemove(ctx context.Context, wt Worktree) (RemoveInfo, error) {
 	ws := r.WorktreeStatus(ctx, wt)
 	if ws.Err != nil {
@@ -158,39 +159,11 @@ func (r *Repo) InspectRemove(ctx context.Context, wt Worktree) (RemoveInfo, erro
 		return info, nil
 	}
 
-	branchRef := "refs/heads/" + ws.Branch
-	branchHasCommit, err := git.RefResolvesToCommit(ctx, r.MainWorktree, branchRef)
+	state, err := r.BranchState(ctx, ws.Branch)
 	if err != nil {
 		return RemoveInfo{}, err
 	}
-	if !branchHasCommit {
-		return info, nil
-	}
-
-	base, err := r.ResolveBaseBranch(ctx, "")
-	if err != nil {
-		if errors.Is(err, ErrNoBaseBranch) {
-			return info, nil
-		}
-		return RemoveInfo{}, err
-	}
-
-	baseHasCommit, err := git.RefResolvesToCommit(ctx, r.MainWorktree, base)
-	if err != nil {
-		return RemoveInfo{}, err
-	}
-	if !baseHasCommit {
-		return info, nil
-	}
-
-	merged, err := git.IsAncestor(ctx, r.MainWorktree, branchRef, base)
-	if err != nil {
-		return RemoveInfo{}, err
-	}
-
-	info.BaseBranch = base
-	info.HasBaseBranch = true
-	info.MergedIntoBase = merged
+	info.Branch = state
 	return info, nil
 }
 
@@ -246,16 +219,59 @@ func (r *Repo) RemoveWorktree(ctx context.Context, opts RemoveOptions) (RemoveRe
 				Err: errors.New("worktree had a detached HEAD; no branch to delete"),
 			}
 		}
-		if err := git.DeleteBranch(ctx, r.MainWorktree, wt.Branch); err != nil {
+		head, err := r.deleteBranch(ctx, wt.Branch)
+		if err != nil {
 			return result, &BranchDeleteError{
 				Branch: wt.Branch,
 				Err:    err,
 			}
 		}
 		result.BranchDeleted = true
+		result.DeletedHead = head
 	}
 
 	return result, nil
+}
+
+// deleteBranch deletes branch and returns the abbreviated commit it pointed at.
+// It asks git to delete safely first, and forces the deletion only when the
+// branch is landed or empty, so that no work can be lost.
+func (r *Repo) deleteBranch(ctx context.Context, branch string) (string, error) {
+	ref := "refs/heads/" + branch
+	tip, err := git.ResolveRef(ctx, r.MainWorktree, ref)
+	if err != nil {
+		// No such commit, as for an unborn branch: let git say why.
+		return "", git.DeleteBranch(ctx, r.MainWorktree, branch)
+	}
+	head, err := git.ShortHash(ctx, r.MainWorktree, tip)
+	if err != nil {
+		return "", err
+	}
+
+	safeErr := git.DeleteBranch(ctx, r.MainWorktree, branch)
+	if safeErr == nil {
+		return head, nil
+	}
+
+	state, err := r.BranchState(ctx, branch)
+	if err != nil {
+		return "", errors.Join(safeErr, err)
+	}
+	if !state.NothingToLose() {
+		if state.SquashUnchecked {
+			return "", fmt.Errorf("%w (detecting squash merges needs git 2.38 or later)", safeErr)
+		}
+		return "", safeErr
+	}
+	// Delete only what was checked: the branch may have moved in the meantime.
+	current, err := git.ResolveRef(ctx, r.MainWorktree, ref)
+	if err != nil || current != state.Tip || current != tip {
+		return "", safeErr
+	}
+	if err := git.ForceDeleteBranch(ctx, r.MainWorktree, branch); err != nil {
+		return "", err
+	}
+	return head, nil
 }
 
 // StaleWorktrees returns all worktrees marked stale (prunable) by git.

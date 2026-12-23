@@ -201,19 +201,26 @@ func (d *removeDialog) view(width int, th theme) string {
 	}
 	lines = append(lines, capLineWidth(upstreamLine, width))
 
+	state := info.Branch
 	var mergeText string
 	switch {
 	case wt.Detached:
 		mergeText = "unknown (detached HEAD)"
-	case !info.HasBaseBranch:
+	case state.Base == "":
 		mergeText = "unknown (no base branch)"
-	case info.MergedIntoBase:
-		mergeText = fmt.Sprintf("merged into %s", info.BaseBranch)
+	case state.IsBase:
+		mergeText = "this is the base branch"
+	case state.Empty:
+		mergeText = "empty"
+	case state.Landed:
+		mergeText = fmt.Sprintf("landed in %s", state.Base)
+	case state.SquashUnchecked:
+		mergeText = fmt.Sprintf("not merged into %s (squash merges need git 2.38 to detect)", state.Base)
 	default:
-		mergeText = fmt.Sprintf("not merged into %s", info.BaseBranch)
+		mergeText = fmt.Sprintf("not landed in %s", state.Base)
 	}
 	mergeLine := "Merge status: " + mergeText
-	if info.HasBaseBranch && !info.MergedIntoBase {
+	if state.Base != "" && !state.IsBase && !state.NothingToLose() {
 		mergeLine = th.dirty.Render(mergeLine)
 	}
 	lines = append(lines, capLineWidth(mergeLine, width), "")
@@ -223,7 +230,10 @@ func (d *removeDialog) view(width int, th theme) string {
 		if d.deleteBranch {
 			box = "[x]"
 		}
-		toggle := fmt.Sprintf("%s Also delete branch %q (-d only)", box, wt.Branch)
+		toggle := fmt.Sprintf("%s Also delete branch %q", box, wt.Branch)
+		if !state.NothingToLose() {
+			toggle += " (only if git considers it merged)"
+		}
 		lines = append(lines, capLineWidth(toggle, width))
 	} else {
 		lines = append(lines, capLineWidth(th.muted.Render("Detached HEAD — no branch to delete"), width))

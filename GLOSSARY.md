@@ -34,6 +34,16 @@ _Avoid_: Branch dir, safe name
 The branch a new branch starts from when git-worktui creates a worktree for it; by default, the repository's default branch.
 _Avoid_: Parent branch, source branch
 
+### Branch states
+
+**Landed**:
+A branch whose content has reached the base branch, by a merge, rebase or squash. It stays landed if the base branch later edits or reverts that content.
+_Avoid_: Merged (a squash has no merge commit), done, finished
+
+**Empty**:
+A branch that never had its own commits.
+_Avoid_: New, fresh, unused
+
 ### Actions
 
 **Remove**:
